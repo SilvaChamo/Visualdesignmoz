@@ -21,9 +21,9 @@ const MSG = (t: string, entrar = true) =>
 /** Aberto como aplicação instalada (start_url ?app=1, sem conta): a caixa da última vez (cookie vm_conta) ou a primeira desta sessão */
 async function caixaPorOmissao(req: NextRequest, auth: { user: { id: string; email?: string; role: string } }): Promise<{ conta: string; plano: string }> {
   const cookie = decodeURIComponent(req.cookies.get('vm_conta')?.value || '').trim().toLowerCase();
-  const todas = await caixasDaSessao({ userId: auth.user.id, email: auth.user.email || '', role: auth.user.role });
+  const { suas, todas } = await caixasDaSessao({ userId: auth.user.id, email: auth.user.email || '', role: auth.user.role }, cookie);
   // o cookie só vale se a caixa ainda for desta sessão (a rota da caixa confirma sempre, mas assim nem se abre uma que não é dela)
-  const escolhida = todas.find((x) => x.end === cookie) || todas[0];
+  const escolhida = (todas.has(cookie) && (suas.find((x) => x.end === cookie) || { end: cookie, plano: '' })) || suas[0];
   return { conta: escolhida?.end || '', plano: escolhida?.plano || '' };
 }
 

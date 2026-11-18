@@ -1,19 +1,23 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { requirePanelBootstrapAccess } from '@/lib/panel-api-auth';
-import { caixasDaSessao } from '@/lib/vhostmail/acesso';
+import { caixasDaSessao, EMAIL_RE } from '@/lib/vhostmail/acesso';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * GET /api/vhost/vhostmail/contas — as caixas de e-mail que a sessão pode abrir no VhostMail (sem senha: a sessão do painel já as vê).
- * Serve o «Adicionar conta» do VhostMail: escolher uma caixa abre-a logo, sem fechar nem entrar de novo (Silva, 18/11/2026).
+ * GET /api/vhost/vhostmail/contas?aberta=<caixa aberta>&ver=<a@x,b@y> — sem senha: a sessão do painel já vê as caixas.
+ *  • `contas`: as caixas da conta a que a caixa aberta pertence (para «Adicionar conta»; nunca as de outras contas nem as do servidor)
+ *  • `validas`: dos endereços de `ver` (lembrados neste navegador, que pode ter sido usado por outra conta), os que esta sessão pode abrir
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
   const auth = await requirePanelBootstrapAccess();
   if ('error' in auth) return NextResponse.json({ erro: 'Inicie sessão no painel.' }, { status: auth.error.status });
+  const sp = req.nextUrl.searchParams;
+  const aberta = (sp.get('aberta') || '').trim().toLowerCase();
+  const ver = (sp.get('ver') || '').split(',').map((x) => x.trim().toLowerCase()).filter((x) => EMAIL_RE.test(x)).slice(0, 30);
   try {
-    const contas = await caixasDaSessao({ userId: auth.user.id, email: auth.user.email || '', role: auth.user.role });
-    return NextResponse.json({ contas: contas.map((c) => c.end) }, { headers: { 'Cache-Control': 'no-store' } });
+    const { suas, todas } = await caixasDaSessao({ userId: auth.user.id, email: auth.user.email || '', role: auth.user.role }, EMAIL_RE.test(aberta) ? aberta : '');
+    return NextResponse.json({ contas: suas.map((c) => c.end), validas: ver.filter((x) => todas.has(x)) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return NextResponse.json({ erro: 'O painel está ocupado. Tente outra vez dentro de instantes.' }, { status: 503 });
   }

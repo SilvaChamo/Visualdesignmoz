@@ -656,18 +656,34 @@ export const CLIENTE_JS = String.raw`
   window.addEventListener('focus',sonda);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)sonda()});
 
-  /* ---- várias caixas na barra: as que se adicionam ficam por baixo da que está aberta (a lista guarda-se neste navegador); tocar numa abre-a ---- */
+  /* ---- várias caixas na barra: as que se adicionam ficam por baixo da que está aberta (a lista guarda-se neste navegador); tocar numa abre-a.
+     Só se mostram as que ESTA sessão pode abrir: o navegador pode ter sido usado por outra conta do painel, por isso o servidor confirma a
+     lista e as que não são desta sessão saem (até lá não se mostra nenhuma). ---- */
+  var CONFIRMADAS=null;
+  function lerContas(){var L=[];try{L=JSON.parse(localStorage.getItem('vd-vhostmail-contas')||'[]')}catch(e){}return Array.isArray(L)?L:[]}
+  function gravaContas(L){try{localStorage.setItem('vd-vhostmail-contas',JSON.stringify(L))}catch(e){}}
   function contas(){
-    var L=[];try{L=JSON.parse(localStorage.getItem('vd-vhostmail-contas')||'[]')}catch(e){}
-    if(!Array.isArray(L))L=[];
-    if(END&&L.indexOf(END)<0){L.push(END);try{localStorage.setItem('vd-vhostmail-contas',JSON.stringify(L))}catch(e){}}
+    var L=lerContas();
+    if(END&&L.indexOf(END)<0){L.push(END);gravaContas(L)}
     return L;
   }
+  function outras(){return CONFIRMADAS?contas().filter(function(c){return c!==END&&CONFIRMADAS.indexOf(c)>=0}):[]}
+  (function(){
+    var o=lerContas().filter(function(c){return c!==END&&typeof c==='string'}).slice(0,30);
+    if(!END||!o.length){CONFIRMADAS=[];return}
+    fetch('/api/vhost/vhostmail/contas?aberta='+encodeURIComponent(END)+'&ver='+encodeURIComponent(o.join(',')),{credentials:'same-origin',cache:'no-store'})
+      .then(function(r){return r.ok?r.json():null}).then(function(j){
+        if(!j||!Array.isArray(j.validas))return;
+        CONFIRMADAS=j.validas;
+        gravaContas([END].concat(o.filter(function(c){return CONFIRMADAS.indexOf(c)>=0})));
+        renderSide();
+      }).catch(function(){});
+  })();
   var _rsCaixas=renderSide;
   renderSide=function(){
     _rsCaixas();
     var div=$('#sfolders .sdiv');if(!div)return;
-    contas().filter(function(c){return c!==END}).forEach(function(c){
+    outras().forEach(function(c){
       div.insertAdjacentHTML('beforebegin','<div class="acct closed" data-vmc="'+esc(c)+'">'+ic('chevron-down','chev')+'<span class="av">'+esc(c.charAt(0).toUpperCase())+'</span><span class="em">'+esc(c)+'</span></div>');
     });
   };

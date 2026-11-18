@@ -1087,4 +1087,9 @@ Ao abrir o VhostMail com a permissão por dar, aparece logo o pop-up «Avisos de
   resposta em curso ficam); a pasta e o e-mail aberto guardam-se por caixa (`vm-estado:<caixa>`) e voltam ao entrar (só em ecrãs largos).
 - **Pop-up «Novidades» ao entrar**: «Já pode programar e-mails e baixar o VhostMail para o seu computador.» com «Saiba mais» (programar e-mails)
   e «Baixar agora» (instalar a app). O pop-up dos avisos de e-mail novo espera que ele se feche.
+- **«Adicionar conta» escolhe o tipo e só mostra as caixas da própria conta** (Silva, 18/11/2026): a lista das caixas (corporativas) só abre ao tocar no
+  campo do endereço e traz só as caixas da conta a que a caixa aberta pertence (`caixasDaSessao` em `acesso.ts`) — nunca as de outras contas nem as
+  do servidor (`visualdesign`), mesmo para o administrador a ver a caixa de um cliente. O cartão **Gmail** abre um campo onde a pessoa escreve o
+  endereço (nada vem preenchido) e segue para Migração de e-mail › Importar com esse endereço (e `imap.gmail.com`) já preenchidos. As caixas lembradas
+  neste navegador só aparecem na barra depois de o servidor confirmar que são desta sessão (`/api/vhost/vhostmail/contas?ver=`).
 
