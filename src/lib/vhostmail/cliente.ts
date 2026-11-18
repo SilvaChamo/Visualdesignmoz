@@ -658,7 +658,7 @@ export const CLIENTE_JS = String.raw`
 
   /* ---- várias caixas na barra: as que se adicionam ficam por baixo da que está aberta (a lista guarda-se neste navegador); tocar numa abre-a.
      Só se mostram as que ESTA sessão pode abrir: o navegador pode ter sido usado por outra conta do painel, por isso o servidor confirma a
-     lista e as que não são desta sessão saem (até lá não se mostra nenhuma). ---- */
+     lista e as que não são desta sessão saem (até lá não se mostra nenhuma). Cada caixa pode ser removida da barra sem tocar no servidor. ---- */
   var CONFIRMADAS=null;
   function lerContas(){var L=[];try{L=JSON.parse(localStorage.getItem('vd-vhostmail-contas')||'[]')}catch(e){}return Array.isArray(L)?L:[]}
   function gravaContas(L){try{localStorage.setItem('vd-vhostmail-contas',JSON.stringify(L))}catch(e){}}
@@ -683,14 +683,33 @@ export const CLIENTE_JS = String.raw`
   renderSide=function(){
     _rsCaixas();
     var div=$('#sfolders .sdiv');if(!div)return;
-    outras().forEach(function(c){
-      div.insertAdjacentHTML('beforebegin','<div class="acct closed" data-vmc="'+esc(c)+'">'+ic('chevron-down','chev')+'<span class="av">'+esc(c.charAt(0).toUpperCase())+'</span><span class="em">'+esc(c)+'</span></div>');
+    var ou=outras(),x=function(c){return '<button type="button" class="vm-rm" data-vmrm="'+esc(c)+'" title="Remover do VhostMail" aria-label="Remover do VhostMail">'+ic('x')+'</button>'};
+    ou.forEach(function(c){
+      div.insertAdjacentHTML('beforebegin','<div class="acct closed" data-vmc="'+esc(c)+'">'+ic('chevron-down','chev')+'<span class="av">'+esc(c.charAt(0).toUpperCase())+'</span><span class="em">'+esc(c)+'</span>'+x(c)+'</div>');
     });
+    var aberta=$('#sfolders .acct[data-act=acct]');if(aberta&&ou.length)aberta.insertAdjacentHTML('beforeend',x(END));
   };
+  /* remover a caixa só do VhostMail (deixa de aparecer na barra); a caixa e os e-mails ficam no servidor. Se for a que está aberta, abre-se outra
+     das que ficam; é pelo × da linha (ou clique direito / toque longo na linha, que serve também na barra compacta). */
+  function removerConta(c){
+    c=String(c||'').toLowerCase();if(!c)return;
+    confirmDlg('Remover esta conta do VhostMail?','<b>'+esc(c)+'</b> deixa de aparecer aqui. A caixa e os e-mails continuam no servidor e pode voltar a adicioná-la quando quiser.','Remover',function(){
+      var L=contas().filter(function(y){return y!==c});gravaContas(L);
+      if(c!==END){renderSide();toast('Conta removida do VhostMail');return}
+      var prox=L.filter(function(y){return y!==END&&CONFIRMADAS&&CONFIRMADAS.indexOf(y)>=0})[0];
+      if(prox&&window.vhostmailAbrirConta)window.vhostmailAbrirConta(prox,true);else try{parent.postMessage({vhostmail:1,acao:'voltar'},location.origin)}catch(er){}
+    });
+  }
   document.addEventListener('click',function(e){
+    var r=e.target&&e.target.closest&&e.target.closest('[data-vmrm]');
+    if(r){e.stopImmediatePropagation();e.preventDefault();removerConta(r.dataset.vmrm);return}
     var x=e.target&&e.target.closest&&e.target.closest('[data-vmc]');
     if(x){e.stopImmediatePropagation();e.preventDefault();if(window.vhostmailAbrirConta)window.vhostmailAbrirConta(x.dataset.vmc);else try{parent.postMessage({vhostmail:1,acao:'abrir:'+x.dataset.vmc},location.origin)}catch(er){}}
   },true);
+  document.addEventListener('contextmenu',function(e){
+    var l=e.target&&e.target.closest&&e.target.closest('#sfolders .acct');if(!l||!outras().length)return;
+    e.preventDefault();removerConta(l.dataset.vmc||END);
+  });
 
   /* o aviso «Actualização pronta» do maquete não aparece: só deve surgir quando o servidor de e-mail (Hestia) tiver uma actualização de e-mail (C.actualizacao, ainda por ligar) */
   var upd=$('#upd');if(upd&&!C.actualizacao)upd.remove();
@@ -718,6 +737,14 @@ export const CLIENTE_JS = String.raw`
 
 // o que o maquete tinha e não faz nada na caixa real sai da vista (nada fica como ligação morta)
 export const CLIENTE_CSS = String.raw`
+/* × para remover a caixa só do VhostMail: aparece ao apontar a linha da conta (no telemóvel está sempre à vista; na barra compacta fica escondido) */
+.acct .vm-rm{margin-left:auto;width:22px;height:22px;display:none;place-items:center;border:0;background:transparent;color:inherit;border-radius:4px;cursor:pointer;padding:0;flex:none}
+.acct:hover .vm-rm{display:grid}
+.acct .vm-rm:hover{color:#FF2B3A}
+.acct .vm-rm svg{width:14px;height:14px}
+@media (hover:none){.acct .vm-rm{display:grid}}
+#side.col .vm-rm{display:none!important}
+@media (max-width:900px){#side .vm-rm{display:none!important}}
 /* leitura no telemóvel (Silva, 18/11/2026): uma só coluna, sem a margem nem a moldura do cartão, título mais pequeno */
 @media (max-width:900px){
   .rscroll{padding:0 0 24px}

@@ -31,11 +31,12 @@ export const INTEGRACAO_JS = String.raw`
      - «Traga o Gmail / os seus e-mails»: Migração de e-mail do painel */
   /* Abrir outra caixa sem sair do VhostMail nem voltar a entrar: a sessão do painel já vê as caixas da pessoa (não há senha). A página
      recarrega-se só a ela própria (a lista de cada caixa já está guardada e pinta-se logo); o resto do painel não se mexe. */
-  window.vhostmailAbrirConta=function(end){
+  window.vhostmailAbrirConta=function(end,largar){
     end=String(end||'').trim().toLowerCase();if(!end)return;
     try{
       var L=JSON.parse(localStorage.getItem('vd-vhostmail-contas')||'[]');if(!Array.isArray(L))L=[];
-      [String(C.conta||'').toLowerCase(),end].forEach(function(c){if(c&&L.indexOf(c)<0)L.push(c)});
+      /* largar: a caixa de onde se sai foi removida da lista, por isso não se volta a juntar */
+      [largar?'':String(C.conta||'').toLowerCase(),end].forEach(function(c){if(c&&L.indexOf(c)<0)L.push(c)});
       localStorage.setItem('vd-vhostmail-contas',JSON.stringify(L));
     }catch(e){}
     var q=new URLSearchParams({conta:end,pasta:'entrada',tema:(typeof S!=='undefined'&&S.dark)?'dark':'light',lang:C.dic?'en':'pt'});

@@ -1092,4 +1092,6 @@ Ao abrir o VhostMail com a permissão por dar, aparece logo o pop-up «Avisos de
   do servidor (`visualdesign`), mesmo para o administrador a ver a caixa de um cliente. O cartão **Gmail** abre um campo onde a pessoa escreve o
   endereço (nada vem preenchido) e segue para Migração de e-mail › Importar com esse endereço (e `imap.gmail.com`) já preenchidos. As caixas lembradas
   neste navegador só aparecem na barra depois de o servidor confirmar que são desta sessão (`/api/vhost/vhostmail/contas?ver=`).
+- **Remover conta só do VhostMail** (não do servidor): × na linha da conta na barra lateral (ou clique direito / toque longo na linha; só com 2 ou mais
+  caixas). Tira-a da lista deste navegador e, se era a aberta, abre outra; a caixa e os e-mails ficam no servidor e pode voltar a adicioná-la.
 
