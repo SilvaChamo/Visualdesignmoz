@@ -674,8 +674,10 @@ export const CLIENTE_JS = String.raw`
     fetch('/api/vhost/vhostmail/contas?aberta='+encodeURIComponent(END)+'&ver='+encodeURIComponent(o.join(',')),{credentials:'same-origin',cache:'no-store'})
       .then(function(r){return r.ok?r.json():null}).then(function(j){
         if(!j||!Array.isArray(j.validas))return;
-        CONFIRMADAS=j.validas;
-        gravaContas([END].concat(o.filter(function(c){return CONFIRMADAS.indexOf(c)>=0})));
+        /* mostram-se só as da conta desta caixa (j.contas): o administrador vê todas as caixas do servidor e não pode ver as de outra conta
+           (nem as do servidor) por baixo desta; as que não são desta sessão (j.validas) saem da lista, as de outras contas dela ficam guardadas */
+        CONFIRMADAS=j.validas.filter(function(c){return (j.contas||[]).indexOf(c)>=0});
+        gravaContas([END].concat(o.filter(function(c){return j.validas.indexOf(c)>=0})));
         renderSide();
       }).catch(function(){});
   })();
