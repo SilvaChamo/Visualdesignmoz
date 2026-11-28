@@ -143,8 +143,6 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     // recalculado) fica só na linha específica que o cliente está a editar.
     const sharedUpdate: Record<string, unknown> = {};
     const rowUpdate: Record<string, unknown> = {};
-    // os custos da remessa repartem-se por todas as linhas personalizadas do lote: mudar a quantidade de uma, ou juntar uma nova, desfaz o valor de todas
-    let refazerLote = false;
     if (quotation.status === 'rejected') rowUpdate.status = 'pending';
 
     if (notas !== undefined) {
@@ -179,9 +177,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           rowUpdate.preco_unitario_mt = found.item.price;
           rowUpdate.total_mt = Math.round(found.item.price * quantidadeNum * 100) / 100;
         }
+      } else if (!quotation.sob_consulta) {
+        // linha com valor definido pela equipa (brindes): fica o valor por unidade e o total segue a quantidade nova
+        rowUpdate.total_mt = Math.round(Number(quotation.preco_unitario_mt) * quantidadeNum * 100) / 100;
       }
-      // pedido personalizado (brindes): o valor foi calculado com a quantidade antiga; mudá-la manda o lote para a equipa refazer e autorizar de novo (ver refazerLote)
-      if (quotation.categoria_id === CUSTOM_CATEGORIA_ID && quantidadeNum !== Number(quotation.quantidade)) refazerLote = true;
     }
 
     // Novos serviços adicionados nesta edição — cada um vira uma linha nova,
@@ -230,7 +229,6 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
             notas: sharedUpdate.notas ?? quotation.notas,
             status: 'pending',
           });
-          refazerLote = true;
           continue;
         }
 
@@ -264,19 +262,6 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           notas: sharedUpdate.notas ?? quotation.notas,
           status: 'pending',
         });
-      }
-    }
-
-    if (refazerLote) {
-      const { error: refazerError } = await admin
-        .from('quotation_requests')
-        .update({ sob_consulta: true, preco_unitario_mt: 0, total_mt: 0, updated_at: new Date().toISOString() })
-        .eq('batch_id', quotation.batch_id)
-        .eq('categoria_id', CUSTOM_CATEGORIA_ID)
-        .eq('sob_consulta_original', true);
-      if (refazerError) {
-        console.error('[cotacoes/[id] PATCH] refazer lote error:', refazerError);
-        return NextResponse.json({ error: 'Não foi possível actualizar a encomenda.' }, { status: 500 });
       }
     }
 

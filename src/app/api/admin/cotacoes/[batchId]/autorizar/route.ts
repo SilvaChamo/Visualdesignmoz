@@ -21,22 +21,23 @@ export async function POST(req: Request, { params }: { params: Promise<{ batchId
   const supabase = getSupabaseAdmin()
   if (!supabase) return NextResponse.json({ success: false, error: 'Supabase Service Role não configurado.' }, { status: 503 })
 
-  const { data: linhas, error } = await supabase.from('quotation_requests').select('id, quantidade, sob_consulta, sob_consulta_original, total_mt, email, empresa, responsavel, user_id').eq('batch_id', batchId)
+  const { data: linhas, error } = await supabase.from('quotation_requests').select('id, quantidade, sob_consulta, sob_consulta_original, categoria_id, produto, total_mt, email, empresa, responsavel, user_id').eq('batch_id', batchId)
   if (error || !linhas?.length) return NextResponse.json({ success: false, error: 'Encomenda não encontrada.' }, { status: 404 })
 
-  // todas as linhas que nasceram por consulta têm de vir com valor: não se autoriza a meio
+  // as linhas que nasceram por consulta e estão na folha (brindes) têm de vir todas com valor: não se autoriza a meio. Os outros serviços de uma encomenda mista não estão na folha: preçam-se à parte e não bloqueiam
   const porConsulta = linhas.filter((l) => l.sob_consulta_original)
+  const daFolha = porConsulta.filter((l) => l.categoria_id === 'personalizado' && / — ref\. \S+/.test(l.produto))
   const valores = new Map<string, number>()
   for (const p of precos) {
     const v = Number(p.precoUnitarioMt)
     if (typeof p.id !== 'string' || !porConsulta.some((l) => l.id === p.id) || !Number.isFinite(v) || round2(v) <= 0) return NextResponse.json({ success: false, error: 'Valor inválido.' }, { status: 400 })
     valores.set(p.id, round2(v))
   }
-  if (porConsulta.some((l) => !valores.has(l.id))) return NextResponse.json({ success: false, error: 'Falta o valor de um ou mais produtos desta encomenda.' }, { status: 400 })
+  if (daFolha.some((l) => !valores.has(l.id))) return NextResponse.json({ success: false, error: 'Falta o valor de um ou mais produtos desta encomenda.' }, { status: 400 })
 
   const eraPorResponder = linhas.some((l) => l.sob_consulta)
   const agora = new Date().toISOString()
-  for (const l of porConsulta) {
+  for (const l of porConsulta.filter((x) => valores.has(x.id))) {
     const unitario = valores.get(l.id)!
     const { error: erroLinha } = await supabase
       .from('quotation_requests')
