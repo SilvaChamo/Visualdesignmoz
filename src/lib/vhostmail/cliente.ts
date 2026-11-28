@@ -359,7 +359,7 @@ export const CLIENTE_JS = String.raw`
     if((x=t.closest('[data-act=aiwrite],[data-cb=ai]'))){
       e.stopImmediatePropagation();e.preventDefault();
       var cx=x.closest('#compose,#replybox'),ed=cx&&cx.querySelector('.cbody');
-      if(ed)menu([{h:'Escrita com IA'},{i:'wand-sparkles',t:'Português',fn:function(){escreveIA(ed,'pt')}},{i:'wand-sparkles',t:'English',fn:function(){escreveIA(ed,'en')}}],x);
+      if(ed)menu([{h:'Escrita com IA'},{i:'spell-check',t:'Corrigir texto',fn:function(){window.vmIA&&window.vmIA.corrigir(ed)}},{i:'globe',t:'Traduzir para English',fn:function(){window.vmIA&&window.vmIA.traduzir(ed,'en')}},{i:'globe',t:'Traduzir para Português',fn:function(){window.vmIA&&window.vmIA.traduzir(ed,'pt')}},{sep:1},{h:'Texto de abertura'},{i:'wand-sparkles',t:'Português',fn:function(){escreveIA(ed,'pt')}},{i:'wand-sparkles',t:'English',fn:function(){escreveIA(ed,'en')}}],x);
       return;
     }
     if(t.closest('[data-cb=discard]')){ANEX=[];RASC=t.closest('#compose')?null:RASC}
@@ -464,6 +464,7 @@ export const CLIENTE_JS = String.raw`
     pal.forEach(function(w){if(EN[w])en++;if(PT[w])pt++});
     return en>pt?'en':'pt';
   }
+  window.vmLingua=linguaDe;
   function escreveIA(ed,lg){
     var tx=lg==='en'?'Good morning,\n\nI hope you are well. I am writing to follow up on the matter referred to above.\n\nKind regards,':'Bom dia,\n\nEspero que esteja bem. Escrevo para dar seguimento ao assunto em referência.\n\nCumprimentos,';
     ed.focus();document.execCommand('insertText',false,tx);
@@ -486,7 +487,7 @@ export const CLIENTE_JS = String.raw`
       var cc=$('#ccf input'),bcc=$('#bccf input');
       msg.cc=cc?cc.value.trim():'';msg.cco=bcc?bcc.value.trim():'';
       msg.assunto=$('#csubj').value.trim();
-      msg.texto=$('#cbody').innerText.trim();msg.html=$('#cbody').innerHTML;
+      msg.texto=$('#cbody').innerText.trim();msg.html=window.vmHtmlFinal?window.vmHtmlFinal($('#cbody')):$('#cbody').innerHTML;
       if(!msg.para){$('#cto').closest('.cf').style.borderColor='var(--brand)';toast('Adicione pelo menos um destinatário');return null}
     }else{
       var m=get(S.sel);if(!m||!S.reply)return null;
@@ -494,7 +495,7 @@ export const CLIENTE_JS = String.raw`
       if(tipo==='forward'){var inp=$('#replybox .to input');msg.para=inp?inp.value.trim():'';msg.assunto='Enc: '+sub;if(!msg.para){toast('Indique para quem encaminhar');return null}}
       else if(tipo==='all'){msg.para=m.email;msg.cc=semMeu(enderecos(m._para||m.to).concat(enderecos(m._cc))).filter(function(s){return s.indexOf(m.email)<0}).join(', ');msg.assunto='Re: '+sub}
       else{msg.para=m.email;msg.assunto='Re: '+sub}
-      msg.texto=$('#replybody').innerText.trim();msg.html=$('#replybody').innerHTML;
+      msg.texto=$('#replybody').innerText.trim();msg.html=window.vmHtmlFinal?window.vmHtmlFinal($('#replybody')):$('#replybody').innerHTML;
       if(tipo!=='forward'){msg.responde=m._mid||'';msg.referencias=m._ref||''}
     }
     if(!msg.texto&&!ANEX.length&&!msg.assunto){toast('Escreva a mensagem');return null}
