@@ -84,7 +84,7 @@ const lerNumero = (s: string, padrao: number) => {
   return s.trim() !== '' && Number.isFinite(v) && v >= 0 ? v : padrao
 }
 
-export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado, encomenda, modoCliente, aoSincronizar, aplicarToken }: { /** administrador: quando muda («Guardar» dos custos da remessa), uma encomenda já autorizada manda ao cliente os valores rectificados */ aplicarToken?: number; /** painel do cliente: chamado depois de a quantidade/produto editados passarem às linhas da encomenda */ aoSincronizar?: () => void; itens: ItemCotacao[]; moeda: string; /** painel do cliente: a mesma folha e as mesmas opções de edição, guardada por encomenda */ modoCliente?: boolean; encomenda?: { batchId: string; cliente: string; contacto: string; numero: string; email?: string; endereco?: string; itens?: { id: string; nome: string }[]; /** o cliente ainda não vê o valor: a equipa não o autorizou */ porResponder?: boolean }; aoRemover?: (id: number) => void; aoTrocar?: (id: number, sku: string) => Promise<void>; /** depois de autorizar o valor (a calculadora volta a ler o estado da encomenda) */ aoAutorizado?: () => void }) {
+export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado, encomenda, modoCliente, aoSincronizar, aplicarToken, aoTotais }: { /** administrador, encomenda do site: o subtotal sem IVA da factura (o da folha, com as edições), para o resumo da calculadora; null sem encomenda ou com a folha incompleta */ aoTotais?: (subtotalSemIva: number | null) => void; /** administrador: quando muda («Guardar» dos custos da remessa), uma encomenda já autorizada manda ao cliente os valores rectificados */ aplicarToken?: number; /** painel do cliente: chamado depois de a quantidade/produto editados passarem às linhas da encomenda */ aoSincronizar?: () => void; itens: ItemCotacao[]; moeda: string; /** painel do cliente: a mesma folha e as mesmas opções de edição, guardada por encomenda */ modoCliente?: boolean; encomenda?: { batchId: string; cliente: string; contacto: string; numero: string; email?: string; endereco?: string; itens?: { id: string; nome: string }[]; /** o cliente ainda não vê o valor: a equipa não o autorizou */ porResponder?: boolean }; aoRemover?: (id: number) => void; aoTrocar?: (id: number, sku: string) => Promise<void>; /** depois de autorizar o valor (a calculadora volta a ler o estado da encomenda) */ aoAutorizado?: () => void }) {
   // uma encomenda do site tem a sua folha guardada à parte («cotacao:<lote>»): o administrador na calculadora e o cliente no painel editam a mesma, e cada um vê o resultado final do outro
   const chaveEstado = encomenda ? (`cotacao:${encomenda.batchId}` as const) : ('cotacao' as const)
   const chaveImagens = encomenda ? (`cotacao-imagens:${encomenda.batchId}` as const) : ('cotacao-imagens' as const)
@@ -144,7 +144,8 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
     setIvaIncluido(g.ivaIncluido ?? true)
     setIvaPct(g.ivaPct ?? '16')
     setPersonalizacao(g.personalizacao ?? {})
-    setEdicoes(g.edicoes ?? {})
+    // painel do cliente: a quantidade é a da encomenda (do servidor); só vale o que o cliente escreve agora, nunca uma guardada antes
+    setEdicoes(modoCliente ? Object.fromEntries(Object.entries(g.edicoes ?? {}).map(([k, { unidades: _antiga, ...resto }]) => (void _antiga, [k, resto]))) : (g.edicoes ?? {}))
   }
   const carregar = (lote: typeof encomenda) => {
     const id = lote?.batchId ?? ''
@@ -228,7 +229,7 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
   // cada linha: preço por unidade (com IVA, se vai incluído) arredondado a 2 casas, e o total = preço × unidades, para a tabela somar certo
   const fator = ivaIncluido ? 1 + iva / 100 : 1
   const numeroOuNaN = (t: string) => (t.trim() === '' ? NaN : Number(t.replace(/\s/g, '').replace(',', '.')))
-  // numa encomenda do site a quantidade é a que o cliente definiu (nunca se edita aqui) e o preço, no painel do cliente, é o que a equipa autorizou: as edições guardadas não os mudam
+  // numa encomenda do site a quantidade é a que o cliente definiu (só ele a edita, no painel dele) e o preço, no painel do cliente, é o que a equipa autorizou: as edições guardadas não os mudam
   const rotulos = [
     ...itens
       .map((i) => {
@@ -237,7 +238,7 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
         return {
           id: i.id,
           nome: e.nome ?? i.nome,
-          unidades: e.unidades !== undefined && !encomenda ? numeroOuNaN(e.unidades) : i.unidades,
+          unidades: e.unidades !== undefined && (!encomenda || modoCliente) ? numeroOuNaN(e.unidades) : i.unidades,
           preco: encomenda ? arredondar2(preco) : preco,
         }
       }),
@@ -257,6 +258,20 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
   // no fim da cotação, sempre: subtotal (sem IVA), IVA e total da factura; com o IVA incluído nos preços, o subtotal e o IVA tiram-se do total
   // numa encomenda do site os totais são os da factura e do cartão do cliente (a soma sem IVA das linhas, o IVA sobre ela e o total), iguais nas duas folhas
   const daEncomenda = totaisDaEncomenda(linhas.map((l) => ({ precoSemIva: l.preco, unidades: l.unidades })), iva)
+  const faturado = encomenda && !modoCliente && valido ? daEncomenda.subtotal : null
+  useEffect(() => {
+    aoTotais?.(faturado)
+  }, [faturado])
+  // o produto de uma linha mudou (o cliente trocou-o): o preço e o nome guardados só para a cotação deixam de valer e a linha segue o produto novo
+  const nomesAntes = useRef<{ lote: string; nomes: Record<number, string> }>({ lote: '', nomes: {} })
+  useEffect(() => {
+    const lote = encomenda?.batchId ?? ''
+    const antes = nomesAntes.current.lote === lote ? nomesAntes.current.nomes : {}
+    const trocadas = itens.filter((i) => antes[i.id] !== undefined && antes[i.id] !== i.nome).map((i) => i.id)
+    nomesAntes.current = { lote, nomes: Object.fromEntries(itens.map((i) => [i.id, i.nome])) }
+    if (!trocadas.length || !encomenda || modoCliente) return
+    setEdicoes((d) => Object.fromEntries(Object.entries(d).map(([k, v]) => (trocadas.includes(Number(k)) ? [k, (({ nome: _n, preco: _p, ...resto }) => (void _n, void _p, resto))(v)] : [k, v]))))
+  }, [itens])
   const subtotal = encomenda ? daEncomenda.subtotal : ivaIncluido ? arredondar2(somaLinhas / (1 + iva / 100)) : somaLinhas
   const ivaValor = encomenda ? daEncomenda.ivaValor : ivaIncluido ? arredondar2(somaLinhas - subtotal) : arredondar2(somaLinhas * (iva / 100))
   const totalAPagar = encomenda ? daEncomenda.total : ivaIncluido ? somaLinhas : somaLinhas + ivaValor
@@ -298,6 +313,14 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
       setAAutorizar(false)
     }
   }
+  // «Gravar» (administrador): com o valor já autorizado, os valores editados na folha seguem logo para a cotação e o total do cliente (sem novo e-mail); antes de autorizado o cliente não recebe nada
+  const enviarAoGravar = useRef(false)
+  useEffect(() => {
+    if (editar || !enviarAoGravar.current) return
+    enviarAoGravar.current = false
+    if (encomenda && !modoCliente && !encomenda.porResponder && valido) void autorizar()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editar])
   // «Guardar» dos custos da remessa: com o valor já autorizado, a rectificação segue para o cliente (sem novo e-mail), para as duas folhas ficarem iguais; antes de autorizado o cliente não recebe nada
   const tokenVisto = useRef(aplicarToken ?? 0)
   useEffect(() => {
@@ -371,7 +394,7 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
 
   // edição em linha: o preço que se escreve é o da tabela (com IVA, se vai incluído); guarda-se sem IVA, e enquanto se escreve mostra-se o texto tal como está
   const [foco, setFoco] = useState<{ id: number; texto: string } | null>(null)
-  // painel do cliente: trocar por um produto semelhante leva o nome do produto novo; o valor não muda aqui: a linha volta a ficar por consulta e só a equipa autoriza o valor novo (a calculadora, no administrador, troca pela lista própria)
+  // painel do cliente: trocar por um produto semelhante leva o nome do produto novo; o servidor refaz o valor por unidade de acordo com o produto novo e o cliente não depende da equipa (a calculadora, no administrador, troca pela lista própria)
   const trocarCliente = async (id: number, sku: string) => {
     try {
       const j = (await (await fetch(`/api/brindes/valor?sku=${encodeURIComponent(sku)}`)).json()) as { success?: boolean; nome?: string }
@@ -414,6 +437,7 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
           type="button"
           onClick={() => {
             void gravar()
+            enviarAoGravar.current = true
             setEditar(false)
           }}
           className="inline-flex cursor-pointer items-center rounded-[5px] bg-red-600 px-4 py-1.5 text-sm font-bold text-white shadow-sm transition hover:bg-red-700"

@@ -359,7 +359,7 @@ export const CLIENTE_JS = String.raw`
     if((x=t.closest('[data-act=aiwrite],[data-cb=ai]'))){
       e.stopImmediatePropagation();e.preventDefault();
       var cx=x.closest('#compose,#replybox'),ed=cx&&cx.querySelector('.cbody');
-      if(ed)menu([{h:'Escrita com IA'},{i:'wand-sparkles',t:'Português',fn:function(){escreveIA(ed,'pt')}},{i:'wand-sparkles',t:'English',fn:function(){escreveIA(ed,'en')}}],x);
+      if(ed)menu([{h:'Escrita com IA'},{i:'spell-check',t:'Corrigir texto',fn:function(){window.vmIA&&window.vmIA.corrigir(ed)}},{i:'globe',t:'Traduzir para English',fn:function(){window.vmIA&&window.vmIA.traduzir(ed,'en')}},{i:'globe',t:'Traduzir para Português',fn:function(){window.vmIA&&window.vmIA.traduzir(ed,'pt')}},{sep:1},{h:'Texto de abertura'},{i:'wand-sparkles',t:'Português',fn:function(){escreveIA(ed,'pt')}},{i:'wand-sparkles',t:'English',fn:function(){escreveIA(ed,'en')}}],x);
       return;
     }
     if(t.closest('[data-cb=discard]')){ANEX=[];RASC=t.closest('#compose')?null:RASC}
@@ -464,6 +464,7 @@ export const CLIENTE_JS = String.raw`
     pal.forEach(function(w){if(EN[w])en++;if(PT[w])pt++});
     return en>pt?'en':'pt';
   }
+  window.vmLingua=linguaDe;
   function escreveIA(ed,lg){
     var tx=lg==='en'?'Good morning,\n\nI hope you are well. I am writing to follow up on the matter referred to above.\n\nKind regards,':'Bom dia,\n\nEspero que esteja bem. Escrevo para dar seguimento ao assunto em referência.\n\nCumprimentos,';
     ed.focus();document.execCommand('insertText',false,tx);
@@ -486,7 +487,7 @@ export const CLIENTE_JS = String.raw`
       var cc=$('#ccf input'),bcc=$('#bccf input');
       msg.cc=cc?cc.value.trim():'';msg.cco=bcc?bcc.value.trim():'';
       msg.assunto=$('#csubj').value.trim();
-      msg.texto=$('#cbody').innerText.trim();msg.html=$('#cbody').innerHTML;
+      msg.texto=$('#cbody').innerText.trim();msg.html=window.vmHtmlFinal?window.vmHtmlFinal($('#cbody')):$('#cbody').innerHTML;
       if(!msg.para){$('#cto').closest('.cf').style.borderColor='var(--brand)';toast('Adicione pelo menos um destinatário');return null}
     }else{
       var m=get(S.sel);if(!m||!S.reply)return null;
@@ -494,7 +495,7 @@ export const CLIENTE_JS = String.raw`
       if(tipo==='forward'){var inp=$('#replybox .to input');msg.para=inp?inp.value.trim():'';msg.assunto='Enc: '+sub;if(!msg.para){toast('Indique para quem encaminhar');return null}}
       else if(tipo==='all'){msg.para=m.email;msg.cc=semMeu(enderecos(m._para||m.to).concat(enderecos(m._cc))).filter(function(s){return s.indexOf(m.email)<0}).join(', ');msg.assunto='Re: '+sub}
       else{msg.para=m.email;msg.assunto='Re: '+sub}
-      msg.texto=$('#replybody').innerText.trim();msg.html=$('#replybody').innerHTML;
+      msg.texto=$('#replybody').innerText.trim();msg.html=window.vmHtmlFinal?window.vmHtmlFinal($('#replybody')):$('#replybody').innerHTML;
       if(tipo!=='forward'){msg.responde=m._mid||'';msg.referencias=m._ref||''}
     }
     if(!msg.texto&&!ANEX.length&&!msg.assunto){toast('Escreva a mensagem');return null}
@@ -656,25 +657,62 @@ export const CLIENTE_JS = String.raw`
   window.addEventListener('focus',sonda);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)sonda()});
 
-  /* ---- várias caixas na barra: as que se adicionam ficam por baixo da que está aberta (a lista guarda-se neste navegador); tocar numa abre-a ---- */
+  /* ---- várias caixas na barra: as que se adicionam ficam por baixo da que está aberta (a lista guarda-se neste navegador); tocar numa abre-a.
+     Só se mostram as que ESTA sessão pode abrir: o navegador pode ter sido usado por outra conta do painel, por isso o servidor confirma a
+     lista e as que não são desta sessão saem (até lá não se mostra nenhuma). Cada caixa pode ser removida da barra sem tocar no servidor. ---- */
+  var CONFIRMADAS=null;
+  function lerContas(){var L=[];try{L=JSON.parse(localStorage.getItem('vd-vhostmail-contas')||'[]')}catch(e){}return Array.isArray(L)?L:[]}
+  function gravaContas(L){try{localStorage.setItem('vd-vhostmail-contas',JSON.stringify(L))}catch(e){}}
   function contas(){
-    var L=[];try{L=JSON.parse(localStorage.getItem('vd-vhostmail-contas')||'[]')}catch(e){}
-    if(!Array.isArray(L))L=[];
-    if(END&&L.indexOf(END)<0){L.push(END);try{localStorage.setItem('vd-vhostmail-contas',JSON.stringify(L))}catch(e){}}
+    var L=lerContas();
+    if(END&&L.indexOf(END)<0){L.push(END);gravaContas(L)}
     return L;
   }
+  function outras(){return CONFIRMADAS?contas().filter(function(c){return c!==END&&CONFIRMADAS.indexOf(c)>=0}):[]}
+  (function(){
+    var o=lerContas().filter(function(c){return c!==END&&typeof c==='string'}).slice(0,30);
+    if(!END||!o.length){CONFIRMADAS=[];return}
+    fetch('/api/vhost/vhostmail/contas?aberta='+encodeURIComponent(END)+'&ver='+encodeURIComponent(o.join(',')),{credentials:'same-origin',cache:'no-store'})
+      .then(function(r){return r.ok?r.json():null}).then(function(j){
+        if(!j||!Array.isArray(j.validas))return;
+        /* mostram-se só as da conta desta caixa (j.contas): o administrador vê todas as caixas do servidor e não pode ver as de outra conta
+           (nem as do servidor) por baixo desta; as que não são desta sessão (j.validas) saem da lista, as de outras contas dela ficam guardadas */
+        CONFIRMADAS=j.validas.filter(function(c){return (j.contas||[]).indexOf(c)>=0});
+        gravaContas([END].concat(o.filter(function(c){return j.validas.indexOf(c)>=0})));
+        renderSide();
+      }).catch(function(){});
+  })();
   var _rsCaixas=renderSide;
   renderSide=function(){
     _rsCaixas();
     var div=$('#sfolders .sdiv');if(!div)return;
-    contas().filter(function(c){return c!==END}).forEach(function(c){
-      div.insertAdjacentHTML('beforebegin','<div class="acct closed" data-vmc="'+esc(c)+'">'+ic('chevron-down','chev')+'<span class="av">'+esc(c.charAt(0).toUpperCase())+'</span><span class="em">'+esc(c)+'</span></div>');
+    var ou=outras(),x=function(c){return '<button type="button" class="vm-rm" data-vmrm="'+esc(c)+'" title="Remover do VhostMail" aria-label="Remover do VhostMail">'+ic('x')+'</button>'};
+    ou.forEach(function(c){
+      div.insertAdjacentHTML('beforebegin','<div class="acct closed" data-vmc="'+esc(c)+'">'+ic('chevron-down','chev')+'<span class="av">'+esc(c.charAt(0).toUpperCase())+'</span><span class="em">'+esc(c)+'</span>'+x(c)+'</div>');
     });
+    var aberta=$('#sfolders .acct[data-act=acct]');if(aberta&&ou.length)aberta.insertAdjacentHTML('beforeend',x(END));
   };
+  /* remover a caixa só do VhostMail (deixa de aparecer na barra); a caixa e os e-mails ficam no servidor. Se for a que está aberta, abre-se outra
+     das que ficam; é pelo × da linha (ou clique direito / toque longo na linha, que serve também na barra compacta). */
+  function removerConta(c){
+    c=String(c||'').toLowerCase();if(!c)return;
+    confirmDlg('Remover esta conta do VhostMail?','<b>'+esc(c)+'</b> deixa de aparecer aqui. A caixa e os e-mails continuam no servidor e pode voltar a adicioná-la quando quiser.','Remover',function(){
+      var L=contas().filter(function(y){return y!==c});gravaContas(L);
+      if(c!==END){renderSide();toast('Conta removida do VhostMail');return}
+      var prox=L.filter(function(y){return y!==END&&CONFIRMADAS&&CONFIRMADAS.indexOf(y)>=0})[0];
+      if(prox&&window.vhostmailAbrirConta)window.vhostmailAbrirConta(prox,true);else try{parent.postMessage({vhostmail:1,acao:'voltar'},location.origin)}catch(er){}
+    });
+  }
   document.addEventListener('click',function(e){
+    var r=e.target&&e.target.closest&&e.target.closest('[data-vmrm]');
+    if(r){e.stopImmediatePropagation();e.preventDefault();removerConta(r.dataset.vmrm);return}
     var x=e.target&&e.target.closest&&e.target.closest('[data-vmc]');
     if(x){e.stopImmediatePropagation();e.preventDefault();if(window.vhostmailAbrirConta)window.vhostmailAbrirConta(x.dataset.vmc);else try{parent.postMessage({vhostmail:1,acao:'abrir:'+x.dataset.vmc},location.origin)}catch(er){}}
   },true);
+  document.addEventListener('contextmenu',function(e){
+    var l=e.target&&e.target.closest&&e.target.closest('#sfolders .acct');if(!l||!outras().length)return;
+    e.preventDefault();removerConta(l.dataset.vmc||END);
+  });
 
   /* o aviso «Actualização pronta» do maquete não aparece: só deve surgir quando o servidor de e-mail (Hestia) tiver uma actualização de e-mail (C.actualizacao, ainda por ligar) */
   var upd=$('#upd');if(upd&&!C.actualizacao)upd.remove();
@@ -702,6 +740,14 @@ export const CLIENTE_JS = String.raw`
 
 // o que o maquete tinha e não faz nada na caixa real sai da vista (nada fica como ligação morta)
 export const CLIENTE_CSS = String.raw`
+/* × para remover a caixa só do VhostMail: aparece ao apontar a linha da conta (no telemóvel está sempre à vista; na barra compacta fica escondido) */
+.acct .vm-rm{margin-left:auto;width:22px;height:22px;display:none;place-items:center;border:0;background:transparent;color:inherit;border-radius:4px;cursor:pointer;padding:0;flex:none}
+.acct:hover .vm-rm{display:grid}
+.acct .vm-rm:hover{color:#FF2B3A}
+.acct .vm-rm svg{width:14px;height:14px}
+@media (hover:none){.acct .vm-rm{display:grid}}
+#side.col .vm-rm{display:none!important}
+@media (max-width:900px){#side .vm-rm{display:none!important}}
 /* leitura no telemóvel (Silva, 18/11/2026): uma só coluna, sem a margem nem a moldura do cartão, título mais pequeno */
 @media (max-width:900px){
   .rscroll{padding:0 0 24px}

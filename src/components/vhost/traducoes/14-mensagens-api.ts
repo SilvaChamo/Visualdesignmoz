@@ -187,4 +187,11 @@ export const mensagens_api: Record<string, string> = {
  "Não foi possível guardar as preferências da conta.": "Could not save the account preferences.",
  "Só o administrador muda as cores do site.": "Only the administrator changes the website colours.",
  "Tema inválido.": "Invalid theme.",
+ "A IA ainda não está activada neste servidor.": "AI is not enabled on this server yet.",
+ "Muitos pedidos à IA. Tente daqui a um minuto.": "Too many AI requests. Try again in a minute.",
+ "Escreva primeiro a mensagem.": "Write the message first.",
+ "A mensagem é demasiado grande para a IA.": "The message is too large for the AI.",
+ "A quota gratuita da IA acabou por hoje. Tente amanhã.": "The free AI quota is used up for today. Try tomorrow.",
+ "A IA não respondeu. Tente de novo.": "The AI did not respond. Try again.",
+ "A IA devolveu uma resposta que não consegui ler. Tente de novo.": "The AI returned a reply I could not read. Try again.",
 };

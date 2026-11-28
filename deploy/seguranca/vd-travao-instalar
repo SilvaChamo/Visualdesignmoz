@@ -1,0 +1,48 @@
+#!/bin/bash
+# Travão de envios dos sites (Silva, 28/11/2026): 100 destinatários por hora e 500 por dia por conta; o excesso fica retido
+# e o vd-travao-libertar envia-o aos poucos. root e Debian-exim isentos. Correr no servidor, como root, com o
+# vd-travao-libertar na mesma pasta. Pode correr-se de novo (ex.: depois de uma actualização do painel o apagar).
+# Desfazer: cp <modelo>.before_vd_travao.bak <modelo>; update-exim4.conf; systemctl reload exim4; rm /etc/cron.d/vd-travao
+set -eu
+F=/etc/exim4/exim4.conf.template
+cd "$(dirname "$0")"
+python3 ./vd-travao-libertar --teste
+install -d -m 755 /var/lib/vd-travao
+[ -f "$F.before_vd_travao.bak" ] || cp -p "$F" "$F.before_vd_travao.bak"
+A=$(mktemp); cp -p "$F" "$A"
+python3 - <<'PY'
+import re
+p = '/etc/exim4/exim4.conf.template'
+s = open(p).read()
+i = s.index('\nacl_not_smtp:\n')
+j = s.index('\n  accept\n', i)
+acl = s[i:j]
+# tira uma versão anterior do travão antes de pôr a actual
+acl = re.sub(r'\n  # VisualDesign \(Silva, 28/11/2026\): travao.*\Z', '', acl, flags=re.S)
+# a recusa antiga (200/h) perdia o que devia ficar em fila: passa a ser só o tecto contra uma fila sem fim
+acl = re.sub(r'(ratelimit +=) 200 / 1h / \$authenticated_id', r'\1 1000 / 1h / $authenticated_id', acl, count=1)
+isento = '${if and{{!eq{$authenticated_id}{root}}{!eq{$authenticated_id}{Debian-exim}}}}'
+bloco = '\n  # VisualDesign (Silva, 28/11/2026): travao por conta; o excesso fica retido e o vd-travao-libertar envia-o aos poucos'
+for porque, condicao in (
+        ('ja em fila', 'condition     = ${if exists{/var/lib/vd-travao/fila-$authenticated_id}}'),
+        ('acima de 100 por hora', 'ratelimit     = 100 / 1h / per_rcpt / vd-hora-$authenticated_id'),
+        ('acima de 500 por dia', 'ratelimit     = 500 / 1d / per_rcpt / vd-dia-$authenticated_id')):
+    bloco += f'''
+  warn    condition     = {isento}
+          {condicao}
+          set acl_m_vdtravao = $authenticated_id:$recipients_count
+          control       = freeze
+          log_message   = VD travao: conta $authenticated_id {porque}, mensagem retida'''
+open(p, 'w').write(s[:i] + acl.rstrip('\n') + bloco + s[j:])
+PY
+repor() { echo "FALHOU: $1, a repor"; cp -p "$A" "$F"; update-exim4.conf; systemctl reload exim4; exit 1; }
+update-exim4.conf || repor update-exim4.conf
+exim4 -bV >/dev/null || repor sintaxe
+systemctl reload exim4 || repor reload
+install -m 755 vd-travao-libertar /usr/local/sbin/vd-travao-libertar
+rm -f "$A"
+[ -f /var/lib/vd-travao/desde ] || date '+%F %T' > /var/lib/vd-travao/desde
+printf '%s\n' '# Travão de envios dos sites: envia aos poucos o que ficou retido (ver deploy/seguranca/ no projecto)' \
+  'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin' \
+  '*/5 * * * * root /usr/local/sbin/vd-travao-libertar >> /var/log/vd-travao.log 2>&1' > /etc/cron.d/vd-travao
+echo "travão instalado"

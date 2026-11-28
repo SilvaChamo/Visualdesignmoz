@@ -1,5 +1,7 @@
 'use client'
 
+// NOTA DO SILVA (17/11/2026): este botão «Guardar» (manual, sem gravação automática), a sua única descrição e o sítio onde aparece (na mesma linha da «Margem bruta
+// pretendida», como célula da grelha dos campos) estão decididos por ele. Ninguém mexe nisto sem a autorização expressa do Silva.
 // Calculadora › «Custos da remessa»: o valor dos brindes do site vem daqui. Ao abrir, lê o que está guardado e volta a pôr os valores nos campos; e sempre
 // que se clica em «Guardar» (depois de alterar custos da remessa, margens, direitos, imposto), grava a configuração que o catálogo /brindes usa, ou, com uma
 // encomenda carregada, aplica os valores à encomenda e às suas cotações. Sem nada guardado, o catálogo mostra só o câmbio com a margem e o IVA da calculadora.
@@ -53,14 +55,16 @@ export function GravarValorBrindes({ config, aoCarregar, aoLer, encomendaCarrega
   }
 
   return (
-    <div className="mt-3">
-      <button type="button" onClick={guardar} className="inline-flex cursor-pointer items-center rounded-[5px] bg-red-600 px-4 py-1.5 text-sm font-bold text-white shadow-sm transition hover:bg-red-700">
-        {tr('Guardar')}
-      </button>
-      <p className={`${NOTA} mt-2`}>
+    <>
+      <div className="flex items-end">
+        <button type="button" onClick={guardar} className="inline-flex cursor-pointer min-h-[calc(40px*var(--z,1))] items-center rounded-[5px] border border-red-600 bg-red-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-red-700">
+          {tr('Guardar')}
+        </button>
+      </div>
+      <p className={`${NOTA} col-span-full`}>
         {tr('Depois de alterar os valores desta secção, as margens, os direitos e o imposto, clique em Guardar: com a lista própria, o valor dos brindes do site e das novas cotações passa a ser este (cada produto leva a sua parte do transporte, da alfândega e das outras despesas, repartida pelo valor); com uma encomenda carregada, os valores dessa encomenda e das suas cotações são actualizados. A alfândega indicada em valor total substitui a taxa de direitos.')}{' '}
         <span role="status">{estado}</span>
       </p>
-    </div>
+    </>
   )
 }

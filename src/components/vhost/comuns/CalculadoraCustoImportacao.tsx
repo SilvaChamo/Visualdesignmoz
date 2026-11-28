@@ -473,6 +473,8 @@ export function CalculadoraCustoImportacao() {
   const [custosProntos, setCustosProntos] = useState(false)
   // «Guardar» nos custos da remessa com uma encomenda carregada: manda a cotação enviar ao cliente os valores rectificados (só se já estiverem autorizados)
   const [aplicarCustos, setAplicarCustos] = useState(0)
+  // subtotal sem IVA da factura da encomenda carregada (o da folha da cotação, com o que lá se editou): o resumo escuro mostra as vendas e o lucro reais da factura
+  const [faturado, setFaturado] = useState<number | null>(null)
   // os valores do formulário também vêm do servidor: até chegarem os dois, a calculadora fica escondida (senão aparece primeiro o exemplo)
   const [formLido, setFormLido] = useState(false)
   useEffect(() => {
@@ -538,6 +540,17 @@ export function CalculadoraCustoImportacao() {
     if (!listaLida || !encomenda || !listaEnc) return
     const viva = listaEnc.find((x) => x.batchId === encomenda.batchId)
     if (!viva) return
+    // o cliente trocou um produto (mais caro ou mais barato): a linha passa a ter o nome e o custo do produto novo, e todos os valores da calculadora seguem
+    for (const n of viva.itens) {
+      const antes = encomenda.itens.find((a) => a.id === n.id)
+      if (!antes?.sku || !n.sku || antes.sku === n.sku) continue
+      fetch(`/api/admin/brindes-custo?sku=${encodeURIComponent(n.sku)}`)
+        .then((x) => x.json())
+        .then((j: { success?: boolean; nome?: string; precoZar?: number }) => {
+          if (j.success && typeof j.precoZar === 'number') setLinhas((ls) => ls.map((l) => (l.linhaId === n.id ? { ...l, nome: n.nome, custo: String(j.precoZar) } : l)))
+        })
+        .catch(() => {})
+    }
     setLinhas((ls) => {
       const novas = alinharComEncomenda(ls, viva)
       return JSON.stringify(novas) === JSON.stringify(ls) ? ls : novas
@@ -761,7 +774,7 @@ export function CalculadoraCustoImportacao() {
         const fornecedor = soma((l) => num(l.unidades) * num(l.custo) * compra)
         const impressao = local ? 0 : soma((l) => num(l.unidades) * num(l.impressao, true) * compra)
         const folga = r.mercadorias - fornecedor - impressao
-        const vendas = r.linhas.reduce((t, l) => t + l.vendaveis * l.preco, 0)
+        const vendas = encomenda && faturado !== null ? faturado : r.linhas.reduce((t, l) => t + l.vendaveis * l.preco, 0)
         return {
           fornecedor,
           impressao,
@@ -1237,6 +1250,12 @@ export function CalculadoraCustoImportacao() {
             <Campo id={ids('outros')} rotulo="Outros encargos" valor={form.outros} aoMudar={(v) => mudar('outros', v)} sufixo={eua ? undefined : 'MZN'} />
             <Campo id={ids('comissao')} rotulo="Comissão (%)" valor={form.comissaoPct} aoMudar={(v) => mudar('comissaoPct', v)} />
             <Campo id={ids('margem')} rotulo="Margem bruta pretendida (%)" valor={form.margemPct} aoMudar={(v) => mudar('margemPct', v)} />
+            {/* NOTA DO SILVA (17/11/2026): a ordem desta secção está decidida por ele. O «Guardar» fica na mesma linha da «Margem bruta pretendida» (último campo), com a sua única descrição por baixo; o guardar é MANUAL (sem gravação automática). Ninguém mexe nisto, nem no GravarValorBrindes.tsx, sem a autorização expressa do Silva. */}
+            {/* «Guardar» com uma encomenda carregada só aplica os custos à encomenda: o valor do site vem da lista própria (poucas unidades diluiriam o transporte e inflariam o preço de todos os brindes) */}
+            <GravarValorBrindes config={encomenda || !listaLida ? null : configSite} encomendaCarregada={Boolean(encomenda)} aoAplicar={() => setAplicarCustos((n) => n + 1)} aoCarregar={(c) => {
+              geraisLidos.current = c
+              setForm((x) => ({ ...x, ...c }))
+            }} aoLer={() => setFormLido(true)} />
           </div>
 
           <p className={`${ROTULO} mb-2 mt-5`}>Repartir os custos partilhados por</p>
@@ -1250,14 +1269,6 @@ export function CalculadoraCustoImportacao() {
               { valor: 'volume', texto: 'Volume' },
             ]}
           />
-          <p className={`${NOTA} mt-3`}>
-            Os direitos e o imposto de importação calculam-se por linha. O seguro e as taxas dos EUA seguem o valor. O frete, o despachante, o porto, a entrega interna, a entrega ao domicílio e os outros encargos seguem o método escolhido.
-          </p>
-          {/* «Guardar» com uma encomenda carregada só aplica os custos à encomenda: o valor do site vem da lista própria (poucas unidades diluiriam o transporte e inflariam o preço de todos os brindes) */}
-          <GravarValorBrindes config={encomenda || !listaLida ? null : configSite} encomendaCarregada={Boolean(encomenda)} aoAplicar={() => setAplicarCustos((n) => n + 1)} aoCarregar={(c) => {
-            geraisLidos.current = c
-            setForm((x) => ({ ...x, ...c }))
-          }} aoLer={() => setFormLido(true)} />
         </div>
 
         {eua ? (
@@ -1339,6 +1350,7 @@ export function CalculadoraCustoImportacao() {
         aplicarToken={aplicarCustos}
         encomenda={encomenda ? { batchId: encomenda.batchId, cliente: encomenda.empresa, contacto: [encomenda.responsavel, encomenda.telefone].filter(Boolean).join(' · '), numero: encomenda.numero, email: encomenda.email, endereco: encomenda.endereco || undefined, itens: encomenda.itens.map((i) => ({ id: i.id, nome: i.nome.trim() })), porResponder: listaEnc?.find((x) => x.batchId === encomenda.batchId)?.porResponder ?? true } : undefined}
         aoAutorizado={recarregar}
+        aoTotais={setFaturado}
         moeda={moeda}
         aoRemover={removerLinha}
         aoTrocar={trocarProduto}

@@ -35,25 +35,25 @@ export async function podeVer(s: Sessao, end: string): Promise<boolean> {
 }
 
 
-/** As caixas de e-mail que esta sessão vê, para «Adicionar conta» (sem senha) e para abrir a app na caixa certa: as da própria pessoa
- *  (conta com sessão e contas de hospedagem suas); sem nenhuma delas, as que a sessão vê (no máximo 60) */
-export async function caixasDaSessao(s: Sessao): Promise<{ end: string; plano: string }[]> {
+/** As caixas para «Adicionar conta» (sem senha) e para abrir a app na caixa certa. `suas` são só as da conta a que a caixa aberta pertence:
+ *  se essa conta é da própria pessoa, as suas (a principal e as hospedagens adicionais); se não (o administrador a ver a caixa de um
+ *  cliente), só as dessa conta. Nunca as de outras contas nem as do servidor. `todas` = tudo o que a sessão pode abrir (só para
+ *  confirmar endereços lembrados no navegador, nunca para listar). */
+export async function caixasDaSessao(s: Sessao, aberta = ''): Promise<{ suas: { end: string; plano: string }[]; todas: Set<string> }> {
   const srv = await lerServidor();
   const dados = montarDados(srv, await lerRegisto(), s);
-  const lista = (soSuas: boolean) => {
-    const vistas = new Set<string>();
-    const out: { end: string; plano: string }[] = [];
-    for (const [u, a] of Object.entries(dados.contas)) {
-      if (soSuas && u !== dados.me && !a.propria) continue;
-      for (const m of a.mails) {
-        const end = `${m.user}@${m.dom}`.toLowerCase();
-        if (vistas.has(end)) continue;
-        vistas.add(end);
-        out.push({ end, plano: a.hpkg || a.pkg || '' });
-      }
+  const contas = Object.entries(dados.contas);
+  const fim = (m: { user: string; dom: string }) => `${m.user}@${m.dom}`.toLowerCase();
+  const minha = (u: string, a: { propria?: boolean }) => u === dados.me || !!a.propria;
+  const dono = aberta ? contas.find(([, a]) => a.mails.some((m) => fim(m) === aberta.toLowerCase())) : undefined;
+  const grupo = dono && !minha(dono[0], dono[1]) ? [dono] : contas.filter(([u, a]) => minha(u, a));
+  const vistas = new Set<string>();
+  const suas: { end: string; plano: string }[] = [];
+  for (const [, a] of grupo)
+    for (const m of a.mails) {
+      if (vistas.has(fim(m))) continue;
+      vistas.add(fim(m));
+      suas.push({ end: fim(m), plano: a.hpkg || a.pkg || '' });
     }
-    return out;
-  };
-  const suas = lista(true);
-  return (suas.length ? suas : lista(false)).slice(0, 60);
+  return { suas: suas.slice(0, 60), todas: new Set(contas.flatMap(([, a]) => a.mails.map(fim))) };
 }
