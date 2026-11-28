@@ -363,4 +363,7 @@ export const IGUAIS: string[] = [
  "aprova o design (posição e cores do logo), os modelos escolhidos e esta cotação.",
  "Assinatura e carimbo",
  "WhatsApp: +258 82 52 88 318 · Mobile: +258 83 44 70 073",
+ "Responde só neste formato, sem mais nada: na primeira linha «LINGUA: pt», «LINGUA: en» ou «LINGUA: outra» (a língua do texto recebido), uma linha em branco, e depois o texto já trabalhado.",
+ "Corrige a ortografia, a gramática, a pontuação e a clareza do e-mail, mantendo o sentido, o tom e a língua em que está escrito. Em português usa o português europeu (o de Moçambique) e mantém as grafias do autor quando estão certas. Faz as menores alterações possíveis.",
+ "Traduz o e-mail para português europeu (o de Moçambique), mantendo o sentido e o tom (formal ou informal). Se já estiver em português, devolve-o igual.",
 ];
