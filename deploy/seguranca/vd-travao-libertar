@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Travão de envios dos sites (Silva, 28/11/2026): liberta aos poucos o que o exim reteve, 100 destinatários por hora e
+500 por dia em cada conta. Só toca nas mensagens com a marca acl_m_vdtravao (as congeladas por outra razão ficam).
+Instalado em /usr/local/sbin/vd-travao-libertar; corre pelo /etc/cron.d/vd-travao de 5 em 5 minutos.
+Uso: vd-travao-libertar [--ensaio | --teste]. Sem argumento, liberta."""
+import fcntl, glob, gzip, os, re, subprocess, sys, time
+
+HORA, DIA = 100, 500
+FILA = '/var/lib/vd-travao'  # fila-<conta> existe enquanto a conta tiver de esperar: o exim retém tudo o que chegar
+LOGS = '/var/log/exim4/mainlog*'
+LINHA = re.compile(r'^(\S+ \S+) (\S{16,23}) (<=|=>|->|\*\*|==) (.*)')
+
+
+def contar(linhas, desde_hora, desde_dia):
+    """Destinatários tentados por conta (envios dos sites) na última hora e nas últimas 24 h."""
+    achadas = [m.groups() for m in map(LINHA.match, linhas) if m]
+    dono = {}
+    for _, mid, seta, resto in achadas:
+        u = seta == '<=' and re.search(r' U=(\S+) P=local', resto)
+        if u:
+            dono[mid] = u.group(1)
+
+    def somar(desde):  # cada destinatário conta uma vez, mesmo com várias tentativas
+        vistos = {(mid, resto.split()[0]) for quando, mid, seta, resto in achadas
+                  if seta != '<=' and mid in dono and quando >= desde}
+        c = [dono[mid] for mid, _ in vistos]
+        return {u: c.count(u) for u in set(c)}
+
+    return somar(desde_hora), somar(desde_dia)
+
+
+def escolher(fila, h, d):
+    """fila: [(chegada, id, conta, n)]. Devolve (a libertar, contas que têm de continuar à espera)."""
+    h, d, sair, presas = dict(h), dict(d), [], set()
+    for _, mid, c, n in sorted(fila):
+        cabe = h.get(c, 0) + n <= HORA or (n > HORA and not h.get(c, 0))  # uma mensagem grande sai sozinha
+        if c not in presas and cabe and d.get(c, 0) + n <= DIA:
+            sair.append(mid)
+            h[c] = h.get(c, 0) + n
+            d[c] = d.get(c, 0) + n
+        else:
+            presas.add(c)  # respeita a ordem de chegada
+    presas |= {c for c in set(h) | set(d) if h.get(c, 0) >= HORA or d.get(c, 0) >= DIA}
+    return sair, presas
+
+
+def exim(*a):
+    return subprocess.run(['exim4', *a], capture_output=True, text=True, errors='replace').stdout
+
+
+def retidas():
+    out = []
+    for mid in subprocess.run(['exiqgrep', '-z', '-i'], capture_output=True, text=True).stdout.split():
+        cab = exim('-Mvh', mid)
+        m = re.search(r'^-[^\n]*aclm _vdtravao \d+\n([^:\n]+):(\d+)$', cab, re.M)
+        t = re.search(r'^<.*>\n(\d+) \d+$', cab, re.M)
+        if m and t:
+            out.append((int(t.group(1)), mid, m.group(1), int(m.group(2))))
+    return out
+
+
+def teste():
+    agora, antes = '2026-01-02 12:00:00', '2026-01-02 11:00:00'
+    log = ['2026-01-02 11:30:00 1aaaaa-00000000001-AAAA <= x@y U=ana P=local S=1',
+           '2026-01-02 11:30:01 1aaaaa-00000000001-AAAA => a@b R=dnslookup',
+           '2026-01-02 11:30:00 1aaaaa-00000000001-AAAA -> c@b R=dnslookup',
+           '2026-01-02 11:31:00 1aaaaa-00000000001-AAAA == a@b R=dnslookup defer',
+           '2026-01-02 11:30:02 1bbbbb-00000000002-BBBB => d@b R=dnslookup']
+    assert contar(log, antes, '2026-01-01 12:00:00') == ({'ana': 2}, {'ana': 2}), agora
+    f = [(1, 'a', 'ana', 60), (2, 'b', 'ana', 60), (3, 'c', 'ana', 1), (4, 'd', 'rui', 175)]
+    assert escolher(f, {}, {}) == (['a', 'd'], {'ana', 'rui'})
+    assert escolher([(1, 'a', 'ana', 5)], {'ana': 99}, {}) == ([], {'ana'})
+    assert escolher([(1, 'a', 'ana', 5)], {}, {'ana': 498}) == ([], {'ana'})
+    assert escolher([(1, 'a', 'ana', 5)], {}, {}) == (['a'], set())
+    print('teste OK')
+
+
+def main():
+    if '--teste' in sys.argv:
+        return teste()
+    if '--ensaio' not in sys.argv:
+        trinco = open('/run/vd-travao.lock', 'w')
+        try:
+            fcntl.flock(trinco, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return
+    fmt, agora = '%Y-%m-%d %H:%M:%S', time.time()
+    linhas = []
+    for f in glob.glob(LOGS):
+        if os.path.getmtime(f) < agora - 8 * 86400:  # as retidas duram 7 dias
+            continue
+        with (gzip.open if f.endswith('.gz') else open)(f, 'rt', errors='replace') as fh:
+            linhas += fh.readlines()
+    # o que saiu antes de o travão existir não conta (ficheiro «desde», escrito na instalação)
+    desde = open(f'{FILA}/desde').read().strip() if os.path.exists(f'{FILA}/desde') else ''
+    h, d = contar(linhas, *(max(desde, time.strftime(fmt, time.localtime(agora - s))) for s in (3600, 86400)))
+    fila = retidas()
+    sair, presas = escolher(fila, h, d)
+    if '--ensaio' in sys.argv:
+        print('retidas pelo travão:', [(m, c, n) for _, m, c, n in sorted(fila)])
+        print('libertaria:', sair, '| contas que ficam em fila:', sorted(presas))
+        return
+    for c in presas:
+        open(f'{FILA}/fila-{c}', 'w').close()
+    for f in glob.glob(f'{FILA}/fila-*'):
+        if f.rsplit('fila-', 1)[1] not in presas:
+            os.remove(f)
+    for mid in sair:
+        exim('-M', mid)  # descongela e tenta entregar já
+        print(time.strftime(fmt), 'libertada', mid)
+
+
+main()
