@@ -81,6 +81,7 @@ export const INTEGRACAO_JS = String.raw`
       pinta();c.appendChild(b);
     });
   }
+  window.vmOlhos=olhos;
   /* o botão fica cinzento até haver o que enviar, como em «Adicionar conta»; Enter também envia */
   function liga(tp,pronto,enviar){
     var go=tp.querySelector('.go');
@@ -218,6 +219,7 @@ export const INTEGRACAO_JS = String.raw`
   });
   /* letra da conta */
   var av=document.querySelector('.uav');if(av&&ME)av.textContent=ME.charAt(0).toUpperCase();
+  if(av)av.setAttribute('data-tip','Conta');
   /* barra lateral compacta (como a do Entrecampos): ao passar o rato num ícone, o nome sai à direita, colado à barra.
      Fica por cima de tudo (position:fixed) porque a lista da barra tem scroll e cortaria uma dica normal. */
   (function(){
@@ -497,6 +499,9 @@ export const INTEGRACAO_CSS = String.raw`
 #ubar .ui2{width:30px;padding:0}
 #ubar .ui2 svg{width:17px;height:17px}
 #ubar .uav{width:24px;height:24px;font-size:12px;padding:0}
+/* seta discreta ao lado do avatar: diz que abre um menu (também recebe o clique) */
+#ubar .uav{position:relative;margin-right:16px}
+#ubar .uav::after{content:'';position:absolute;left:100%;top:50%;margin:-4px 0 0 5px;width:4px;height:4px;border:solid #aaa;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
 #app{height:calc(100vh - 80px)}
 body.nobanner #app{height:calc(100vh - 40px)}
 #drawer{top:80px}
@@ -505,7 +510,7 @@ body.nobanner #drawer{top:40px}
 /* barra lateral compacta como a do Entrecampos (Silva, 11/11/2026): o ícone da pasta aberta e o do que está debaixo do rato
    ficam na cor de realce e o menu abre como uma GAVETA, igual à do painel: encostada à barra, sem cantos arredondados,
    da cor da barra, com a linha vermelha a acompanhar o cartão aberto (em cima, à direita e em baixo) e a sombra só para o lado em que abre */
-#side .fold.sel svg,#side .fold:hover svg,#side .acct:hover svg,#side .addacct:hover svg,#side .sfoot button:hover svg,#side .appsw:hover svg{color:#FF2B3A}
+#side .fold.sel svg,#side .fold:hover svg,#side .acct:hover svg,#side .addacct:hover svg,#side .sfoot button:hover svg,#side .appsw:hover>svg{color:#FF2B3A}
 #side.col .fmore,#side.col .fold .fmore{display:none!important}
 .sidefly{position:fixed;z-index:300;cursor:pointer}
 .sidefly-in{display:flex;align-items:center;box-sizing:border-box;height:100%;padding:0 22px 0 18px;background:var(--side,#1E1E20);color:#fff;border:0;border-right:2px solid var(--brand,#E5202E);border-radius:0;box-shadow:12px 0 30px rgba(0,0,0,.18);font-size:14px;font-weight:400;white-space:nowrap;animation:vmfly .6s cubic-bezier(.25,.1,.25,1)}
@@ -517,6 +522,7 @@ body.nobanner #drawer{top:40px}
 @keyframes vmfly{from{clip-path:inset(-8px 100% -8px 0)}to{clip-path:inset(-8px -40px -8px 0)}}
 /* faixa vermelha das notificações: só surge uns segundos depois de entrar (a classe vm-bn-on põe-na); sem ela a página ocupa o lugar da faixa */
 body:not(.vm-bn-on) #banner{display:none}
+#banner .bbtn{white-space:nowrap}
 body:not(.vm-bn-on) #app{height:calc(100vh - 40px)}
 body:not(.vm-bn-on) #drawer{top:40px}
 #banner{overflow:hidden;animation:vmbn .35s ease}

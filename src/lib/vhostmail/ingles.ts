@@ -661,6 +661,40 @@ export const INGLES: Record<string, string> = {
   'rastreamento de links e ficheiros': 'link and file tracking',
   'organize a caixa de entrada': 'organise the inbox',
   'para os fins de semana ou para quaisquer dias de folga.': 'for weekends or any days off.',
+  // definições que passam a funcionar (senha, encaminhamento, férias)
+  'Ainda não disponível.': 'Not available yet.',
+  'Para mudar esta definição, abra o painel e inicie sessão.': 'To change this setting, open the panel and sign in.',
+  'Esta sessão não gere o domínio desta caixa.': 'This session does not manage this mailbox’s domain.',
+  'Esta caixa não foi encontrada no servidor.': 'This mailbox was not found on the server.',
+  'A ler a caixa…': 'Reading the mailbox…',
+  'Nova senha da caixa': 'New password for the mailbox',
+  'Pelo menos 8 caracteres. O Outlook, o telemóvel e o webmail passam a pedir a nova.': 'At least 8 characters. Outlook, your phone and webmail will ask for the new one.',
+  'Alterar': 'Change',
+  'Senha alterada': 'Password changed',
+  'Receba o e-mail de outra conta nesta caixa': 'Receive another account’s e-mail in this mailbox',
+  'Encaminhe e-mails': 'Forward e-mails',
+  'Encaminhe e-mails recebidos para até 3 endereços de e-mail': 'Forward incoming e-mails to up to 3 addresses',
+  'Esta caixa só reencaminha: não guarda cópia das mensagens.': 'This mailbox only forwards: it keeps no copy of messages.',
+  'Encaminhar e-mails': 'Forward e-mails',
+  'As mensagens que chegarem passam a seguir também para este endereço.': 'Incoming messages will also be sent to this address.',
+  'Endereço de destino': 'Destination address',
+  'Guardar uma cópia nesta caixa': 'Keep a copy in this mailbox',
+  'Adicionar': 'Add',
+  'Encaminhamento activado': 'Forwarding enabled',
+  'Deixar de encaminhar?': 'Stop forwarding?',
+  'As mensagens deixam de seguir para': 'Messages will no longer be sent to',
+  'Encaminhamento removido': 'Forwarding removed',
+  'Resposta automática ligada': 'Auto-reply is on',
+  'Esta caixa já tem uma resposta automática sem datas. Desligue-a para marcar férias.': 'This mailbox already has an auto-reply without dates. Turn it off to schedule a holiday.',
+  'Desligar': 'Turn off',
+  'Resposta automática desligada': 'Auto-reply turned off',
+  'Desligar a resposta de férias?': 'Turn off the holiday reply?',
+  'A caixa deixa de responder sozinha.': 'The mailbox will stop replying on its own.',
+  'Resposta de férias desligada': 'Holiday reply turned off',
+  'Datas inválidas: o fim tem de ser depois do início.': 'Invalid dates: the end must be after the start.',
+  'Escreva a mensagem.': 'Write the message.',
+  'Resposta de férias guardada': 'Holiday reply saved',
+  'sem limite': 'no limit',
 };
 
 /** Meses e «hoje» das datas da lista e da leitura (a caixa mostra «nov 12 2026», «hoje 09:30») */
@@ -680,8 +714,8 @@ export const INGLES_JS = String.raw`
   /* o que a própria caixa escreve (datas, «Para: nome», textos de uma mensagem sem dados) traduz-se em toda a parte, também na lista */
   function estrito(t){
     if(FIXAS[t])return FIXAS[t];
-    var m=t.match(/^hoje (\d\d:\d\d)$/);if(m)return 'today '+m[1];
-    m=t.match(/^(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez) (\d{1,2}) (\d{4})(, \d\d:\d\d)?$/);
+    var m=t.match(/^hoje (\d{1,2}:\d\d(?: [AP]M)?)$/);if(m)return 'today '+m[1];
+    m=t.match(/^(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez) (\d{1,2}) (\d{4})(, \d{1,2}:\d\d(?: [AP]M)?)?$/);
     if(m)return MES[m[1]]+' '+m[2]+' '+m[3]+(m[4]||'');
     if(t.indexOf('Para: ')===0)return 'To: '+t.slice(6);
     return null;
