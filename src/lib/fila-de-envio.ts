@@ -10,14 +10,48 @@ export const RELAY_DAILY_DEFAULT = 100;
 /** Esperas entre tentativas, em minutos; esgotadas, o destinatário fica «falhado». */
 export const RETRY_MINUTES = [15, 120, 720, 1440];
 
-/** Aquecimento: a partir de que dia vale cada tecto diário. */
+/** Aquecimento: a partir de que dia vale cada tecto diário do servidor. Depois dos 500 sobe pelos valores dos planos
+ * (Silva, 01/12/2026) até ao que cabe num dia a 100 por hora. */
 export const WARMUP_PHASES = [
   { day: 1, limit: 20 },
   { day: 2, limit: 50 },
   { day: 4, limit: 100 },
   { day: 8, limit: 250 },
   { day: 15, limit: 500 },
+  { day: 22, limit: 1000 },
+  { day: 29, limit: 24 * HOURLY_LIMIT },
 ];
+/** A partir deste dia o aquecimento acabou. */
+export const WARMUP_DONE_DAY = WARMUP_PHASES[WARMUP_PHASES.length - 1].day;
+
+// ---------- planos ----------
+
+/** O travão do servidor retém o que uma conta enviar acima disto por dia: sobe-se aqui só depois de o subir lá. */
+export const BRAKE_PER_ACCOUNT_DAILY = 500;
+
+/** E-mails de Mail Marketing por dia que o plano promete (página de preços), pelo nome do pacote no servidor. */
+export function planDailyLimit(pkg: string): number {
+  const name = pkg.split('__').pop()!.trim(); // «conta__VHost-Pro» é um VHost-Pro com limites próprios
+  if (name === 'default' || /premium|enterprise|revenda/i.test(name)) return Infinity; // «default»: os domínios da casa
+  return /business/i.test(name) ? 1000 : 500;
+}
+
+export const accountDailyLimit = (pkg: string) => Math.min(planDailyLimit(pkg), BRAKE_PER_ACCOUNT_DAILY);
+
+/** Escolhe até `limit` destinatários, um de cada campanha à vez, sem passar o que resta a cada conta. */
+export function pickFairly(waiting: { account: string; ids: string[] }[], limit: number, room: Map<string, number>): string[] {
+  const left = new Map(room);
+  const picked: string[] = [];
+  for (let i = 0; picked.length < limit && waiting.some((w) => w.ids[i]); i++) {
+    for (const w of waiting) {
+      const free = left.get(w.account) ?? 0;
+      if (picked.length >= limit || !w.ids[i] || free < 1) continue;
+      picked.push(w.ids[i]);
+      left.set(w.account, free - 1);
+    }
+  }
+  return picked;
+}
 
 export type Route = 'server' | 'relay';
 
@@ -51,6 +85,14 @@ export const routeFor = (email: string, microsoftDirect = false): Route => (!mic
 const EMAIL = /^(?!-)[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/;
 
 export const isEmail = (email: string) => email.length <= 254 && EMAIL.test(email);
+
+/** Quem recebe o envio das 18h: endereços de fora do servidor (o que fica nele não aquece o IP), sem os da Microsoft (vão
+ * pelo serviço externo), no máximo um por endereço por dia. */
+export function warmupSeeds(emails: string[], opts: { room: number; skip: Set<string>; isLocal: (domain: string) => boolean }): string[] {
+  return cleanRecipients(emails)
+    .filter((email) => !opts.skip.has(email) && !isMicrosoft(email) && !opts.isLocal(email.split('@')[1]))
+    .slice(0, Math.max(0, opts.room));
+}
 
 export function cleanRecipients(list: unknown): string[] {
   if (!Array.isArray(list)) return [];

@@ -8,8 +8,8 @@ import nodemailer from 'nodemailer';
 import { isBrevoApiConfigured, listBrevoEvents, sendBrevoTransactionalEmail } from '@/lib/brevo-mail';
 import { cacheService } from '@/lib/cache-service';
 import {
-  allowance, campaignStatus, dailyLimit, DKIM_HEADERS, HOURLY_LIMIT, isDeadAddress, isEmail, parseDsn,
-  parseMailLog, PostponeError, processQueue, RELAY_DAILY_DEFAULT, routeFor, senderDnsProblem, unsubscribeHeaders,
+  accountDailyLimit, allowance, campaignStatus, dailyLimit, DKIM_HEADERS, HOURLY_LIMIT, isDeadAddress, isEmail, parseDsn,
+  parseMailLog, pickFairly, PostponeError, processQueue, RELAY_DAILY_DEFAULT, routeFor, senderDnsProblem, unsubscribeHeaders,
   unsubscribeUrl, withUnsubscribeFooter,
   type Counts, type Dns, type QueueRow, type QueueStore,
 } from '@/lib/fila-de-envio';
@@ -66,6 +66,14 @@ function ownerOf(domain: string): string {
     return /^\/home\/([a-z0-9_.-]+)\/conf\/mail\//i.exec(readlinkSync(`${DOMAINS_DIR}/${domain}`))?.[1] || '';
   } catch {
     return '';
+  }
+}
+
+function accountPackage(owner: string): string {
+  try {
+    return /^PACKAGE='([^']*)'/m.exec(readFileSync(`/usr/local/hestia/data/users/${owner}/user.conf`, 'utf8'))?.[1] || '';
+  } catch {
+    return ''; // desconhecido: vale o limite mais baixo dos planos com Mail Marketing
   }
 }
 
@@ -193,24 +201,40 @@ async function setRow(id: string, values: Record<string, unknown>) {
   check(await db.from('email_queue').update(values).eq('id', id));
 }
 
+/** Meia-noite de hoje em Maputo (UTC+2 todo o ano). */
+export function startOfToday(): string {
+  const shift = 2 * 3600_000;
+  return new Date(Math.floor((Date.now() + shift) / 86_400_000) * 86_400_000 - shift).toISOString();
+}
+
+/** Quantos a conta ainda pode enviar hoje, somando todos os seus domínios. */
+async function accountRoom(account: string): Promise<number> {
+  const domains = existsSync(DOMAINS_DIR) ? readdirSync(DOMAINS_DIR).filter((d) => ownerOf(d) === account) : [];
+  const { count } = check(await db.from('email_queue').select('id', { count: 'exact', head: true })
+    .in('domain', domains.length ? domains : [account]).gte('sent_at', startOfToday()));
+  return Math.max(0, accountDailyLimit(accountPackage(account)) - (count || 0));
+}
+
 const store: QueueStore = {
   async counts() {
     return check(await db.rpc('email_queue_counts')).data as Counts;
   },
   async claim(route, limit) {
-    // à vez: primeiro as campanhas servidas há mais tempo, um destinatário de cada
-    const { data: campaigns } = check(await db.from('email_campaigns').select('id').in('status', ['waiting', 'sending']).order('updated_at', { ascending: true }).limit(200));
-    const waiting: string[][] = [];
+    // à vez: primeiro as campanhas servidas há mais tempo, um destinatário de cada; nenhuma conta passa o limite do seu plano
+    const { data: campaigns } = check(await db.from('email_campaigns').select('id, target_audiences').in('status', ['waiting', 'sending']).order('updated_at', { ascending: true }).limit(200));
+    const waiting: { account: string; ids: string[] }[] = [];
+    const room = new Map<string, number>();
     for (const c of campaigns || []) {
       if (waiting.length >= limit) break;
+      const domain = String((c.target_audiences as { domain?: string } | null)?.domain || '');
+      const account = ownerOf(domain) || domain;
+      if (!room.has(account)) room.set(account, await accountRoom(account));
+      if (!room.get(account)) continue; // conta esgotada por hoje: não ocupa o lugar das outras
       const { data } = check(await db.from('email_queue').select('id').eq('campaign_id', c.id).eq('route', route).eq('status', 'pending')
         .lte('next_attempt_at', now()).order('created_at', { ascending: true }).limit(limit));
-      if (data?.length) waiting.push(data.map((r) => r.id as string));
+      if (data?.length) waiting.push({ account, ids: data.map((r) => r.id as string) });
     }
-    const ids: string[] = [];
-    for (let i = 0; ids.length < limit && waiting.some((w) => w[i]); i++) {
-      for (const w of waiting) if (w[i] && ids.length < limit) ids.push(w[i]);
-    }
+    const ids = pickFairly(waiting, limit, room);
     if (!ids.length) return [];
     const { data } = check(await db.from('email_queue').update({ status: 'sending', sent_at: now() }).in('id', ids).eq('status', 'pending')
       .select('id, campaign_id, email, domain, route, attempts'));

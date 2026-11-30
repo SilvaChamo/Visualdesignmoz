@@ -6,7 +6,7 @@ import nodemailer from 'nodemailer';
 import {
   allowance, campaignStatus, cleanRecipients, dailyLimit, DKIM_HEADERS, HOURLY_LIMIT, isDeadAddress, parseMailLog, PostponeError,
   processQueue, RETRY_MINUTES, routeFor, senderDnsProblem, spfAllows, unsubscribeHeaders, unsubscribeUrl, withUnsubscribeFooter,
-  parseDsn,
+  accountDailyLimit, parseDsn, pickFairly, planDailyLimit, warmupSeeds,
 } from './fila-de-envio.ts';
 import { semMailmarketing } from './email-plans.ts';
 
@@ -55,8 +55,8 @@ async function runDay(store, send) {
   return times;
 }
 
-test('as fases do aquecimento são 20, 50, 100, 250 e 500 (a partir do 15.º dia)', () => {
-  assert.deepEqual([1, 2, 3, 4, 7, 8, 14, 15, 200].map(dailyLimit), [20, 50, 50, 100, 100, 250, 250, 500, 500]);
+test('as fases do aquecimento são 20, 50, 100, 250 e 500 (15.º dia); depois 1000 (22.º) e 2400 (29.º, 100 por hora)', () => {
+  assert.deepEqual([1, 2, 3, 4, 7, 8, 14, 15, 21, 22, 28, 29, 200].map(dailyLimit), [20, 50, 50, 100, 100, 250, 250, 500, 500, 1000, 1000, 2400, 2400]);
 });
 
 test('em 18 dias a fila cumpre cada fase e nunca passa de 100 por hora', async () => {
@@ -233,6 +233,25 @@ test('o estado da campanha vem da fila', () => {
 test('só os planos com Mail Marketing passam (nomes reais dos pacotes)', () => {
   for (const p of ['Email-Basico', 'VHost-Basico', 'Pro-Basico', 'oeconomico__VHost-Basico', 'VD-Email-Premium', 'Email Enterprise']) assert.equal(semMailmarketing(p), true, p);
   for (const p of ['VHost-Pro', 'VHost-Premium', 'default']) assert.equal(semMailmarketing(p), false, p);
+});
+
+test('limite diário por plano (nomes reais dos pacotes), sem passar o travão do servidor', () => {
+  assert.deepEqual(['VHost-Pro', 'VHost-Business', 'VHost-Premium', 'Pro-Business', 'conta__VHost-Pro', 'default', ''].map(planDailyLimit),
+    [500, 1000, Infinity, 1000, 500, Infinity, 500]);
+  assert.deepEqual(['VHost-Pro', 'VHost-Business', 'default'].map(accountDailyLimit), [500, 500, 500]);
+});
+
+test('cada conta pára no seu limite sem tirar a vez às outras', () => {
+  const waiting = [{ account: 'a', ids: ['a1', 'a2', 'a3'] }, { account: 'a', ids: ['a4'] }, { account: 'b', ids: ['b1', 'b2'] }];
+  assert.deepEqual(pickFairly(waiting, 5, new Map([['a', 2], ['b', 9]])), ['a1', 'a4', 'b1', 'b2']);
+  assert.deepEqual(pickFairly(waiting, 3, new Map([['b', 1]])), ['b1']);
+});
+
+test('envio das 18h: só endereços de fora, um por pessoa por dia, até ao que falta do lote', () => {
+  const emails = ['A@gmail.com', 'a@gmail.com', 'ja@yahoo.com', 'x@hotmail.com', 'info@casa.test', 'lixo', 'b@gmail.com', 'c@gmail.com'];
+  const opts = { room: 2, skip: new Set(['ja@yahoo.com']), isLocal: (d) => d === 'casa.test' };
+  assert.deepEqual(warmupSeeds(emails, opts), ['a@gmail.com', 'b@gmail.com']);
+  assert.deepEqual(warmupSeeds(emails, { ...opts, room: -3 }), []);
 });
 
 const row = '0b1f6a52-9c1e-4f3a-8d2b-7a6c5e4d3f21';
