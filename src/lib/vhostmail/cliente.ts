@@ -493,7 +493,7 @@ export const CLIENTE_JS = String.raw`
     if(t.closest('[data-chip]')){e.stopImmediatePropagation();e.preventDefault();var m4=get(S.sel),i4=+t.closest('[data-chip]').dataset.chip;if(m4&&m4.att[i4])descarregar(m4,m4.att[i4].i);return}
     if(t.closest('[data-act=dlall]')){e.stopImmediatePropagation();e.preventDefault();var m5=get(S.sel);if(m5){todosAnexos(m5);toast('A descarregar '+m5.att.length+' anexo(s)')}return}
     if(t.closest('[data-act=forward]')){e.stopImmediatePropagation();e.preventDefault();encaminhar();return}
-    if(t.closest('[data-act=upd]')){e.stopImmediatePropagation();e.preventDefault();recarregar([S.folder]);toast('A actualizar a caixa…');return}
+    if(t.closest('[data-act=upd],[data-act=resync]')){e.stopImmediatePropagation();e.preventDefault();recarregar([S.folder]);toast('A actualizar a caixa…');return}
     if((x=t.closest('[data-anv]'))){
       e.stopImmediatePropagation();e.preventDefault();
       var an=ANEX[+x.dataset.anv];

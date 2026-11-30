@@ -81,6 +81,7 @@ export const INTEGRACAO_JS = String.raw`
       pinta();c.appendChild(b);
     });
   }
+  window.vmOlhos=olhos;
   /* o botão fica cinzento até haver o que enviar, como em «Adicionar conta»; Enter também envia */
   function liga(tp,pronto,enviar){
     var go=tp.querySelector('.go');

@@ -538,13 +538,14 @@ export async function POST(req: NextRequest) {
       return resposta(await seguidos(cmds));
     }
     case 'fwd-apagar': {
-      // tira os destinos; se a caixa só servia para reencaminhar e está vazia, apaga-a também
+      // tira os destinos; se a caixa só servia para reencaminhar e está vazia, apaga-a também (salvo `manterCaixa`)
       const ns = lista(c.nomes).filter((n) => caixas[n]);
       if (!ns.length) return recusa('Escolha pelo menos um reencaminhamento.');
       const cmds: [string, string[]][] = [];
       for (const n of ns) {
         const x = caixas[n];
-        if (x.FWD_ONLY === 'yes' && !(Number(x.U_DISK) > 0)) cmds.push(['v-delete-mail-account', [conta, d, n]]);
+        // `manterCaixa` (VhostMail, na caixa que a pessoa tem aberta): acaba o reencaminhamento mas a caixa nunca se apaga
+        if (x.FWD_ONLY === 'yes' && !(Number(x.U_DISK) > 0) && !c.manterCaixa) cmds.push(['v-delete-mail-account', [conta, d, n]]);
         else {
           for (const f of (x.FWD || '').split(',').map((s) => s.trim()).filter(Boolean)) cmds.push(['v-delete-mail-account-forward', [conta, d, n, f]]);
           if (x.FWD_ONLY === 'yes') cmds.push(['v-delete-mail-account-fwd-only', [conta, d, n]]);
