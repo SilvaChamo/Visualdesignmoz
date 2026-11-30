@@ -9874,6 +9874,22 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
    text-align: center
 }
 
+/* editor: os templates são tabelas de e-mail e não levam o desenho das tabelas do painel (texto sem quebra de linha,
+   caixas em cada célula, linhas alternadas e largura toda), que os partia à vista. O estilo do próprio template ganha. */
+.vh .vh-mailmarketing [contenteditable] :is(th, td):not(#x):not(#y) {
+   white-space: normal;
+   padding: 0;
+   border: 0
+}
+
+.vh .vh-mailmarketing [contenteditable] :is(tr, th, td):not([bgcolor]):not(#x):not(#y) {
+   background: transparent
+}
+
+.vh .vh-mailmarketing [contenteditable] table:not([width]):not(#x) {
+   width: auto
+}
+
 /* dentro do painel nunca esqueletos (regra do Silva, 13/10/2026): os blocos a pulsar do Mailmarketing não se mostram */
 .vh .vh-mailmarketing .animate-pulse {
    animation: none !important;
