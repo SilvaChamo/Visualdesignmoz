@@ -183,8 +183,9 @@ function Carregando({ erro, ler }: { erro: string; ler: () => void }) {
 }
 
 /** O domínio ainda não tem e-mail neste servidor. O botão faz o "Reprocessar DNS" das configurações do domínio, directo, sem janela de confirmação
- *  (Silva, 26/10/2026), e no fim mostra o relatório dos registos: o servidor liga primeiro o e-mail do domínio e repõe a seguir os registos */
-function SemEmail({ d }: { d: string }) {
+ *  (Silva, 26/10/2026), e no fim mostra o relatório dos registos: o servidor liga primeiro o e-mail do domínio e repõe a seguir os registos.
+ *  Só as páginas do menu «Contas de e-mail» o mostram (`ligar`); nas outras fica o aviso (Silva, 30/11/2026) */
+function SemEmail({ d, ligar }: { d: string; ligar?: boolean }) {
   const vh = useVH();
   const { t } = vh;
   const [ocupado, setOcupado] = useState(false);
@@ -199,32 +200,34 @@ function SemEmail({ d }: { d: string }) {
       <p>
         {t('O domínio')} <b>{d}</b> {t('ainda não recebe e-mail neste servidor.')}
       </p>
-      <button
-        className="btn r"
-        disabled={ocupado}
-        onClick={async () => {
-          setOcupado(true);
-          try {
-            const [r] = await reprocessarVarios(vh, [d], true);
-            lerEmail(vh.me, d).catch(() => null); // a página passa a mostrar as caixas e os reencaminhamentos
-            if (r.ok) vh.recarregar(true);
-          } finally {
-            setOcupado(false);
-          }
-        }}
-      >
-        <i className="fa-solid fa-arrows-rotate" />
-        {t('Conectar domínio no servidor')}
-      </button>
+      {ligar && (
+        <button
+          className="btn r"
+          disabled={ocupado}
+          onClick={async () => {
+            setOcupado(true);
+            try {
+              const [r] = await reprocessarVarios(vh, [d], true);
+              lerEmail(vh.me, d).catch(() => null); // a página passa a mostrar as caixas e os reencaminhamentos
+              if (r.ok) vh.recarregar(true);
+            } finally {
+              setOcupado(false);
+            }
+          }}
+        >
+          <i className="fa-solid fa-arrows-rotate" />
+          {t('Conectar domínio no servidor')}
+        </button>
+      )}
     </div>
   );
 }
 
 /** Página que precisa do e-mail do domínio: mostra a espera, o "ligar e-mail" ou o conteúdo */
-function ComEmail({ children }: { children: (x: { d: string; info: InfoEmail; ler: () => void }) => ReactNode }) {
+function ComEmail({ children, ligar }: { children: (x: { d: string; info: InfoEmail; ler: () => void }) => ReactNode; ligar?: boolean }) {
   const { d, info, erro, ler } = useEmail();
   if (!info) return <Carregando erro={erro} ler={ler} />;
-  if (!info.temMail) return <SemEmail d={d} />;
+  if (!info.temMail) return <SemEmail d={d} ligar={ligar} />;
   return <>{children({ d, info, ler })}</>;
 }
 
@@ -862,6 +865,7 @@ function ContasLista() {
           { t: 'Purgar', fa: 'fa-broom', run: (k) => openM(<PurgarModal d={d} users={k} />) },
         ]}
       />
+        {!info.temMail && <SemEmail d={d} ligar />}
       </div>
     </>
   );
@@ -872,7 +876,7 @@ function ContaNova() {
   const { t, nav, openM } = vh;
   const [f, setF] = useState({ user: '', senha: '', quota: '1 GB', limite: '' });
   return (
-    <ComEmail>
+    <ComEmail ligar>
       {({ d }) => (
         <Sec titulo="Criar conta de e-mail" desc="A conta fica com a caixa de correio, a quota e o limite de envios escolhidos.">
           <Campo label="Nome da conta" id="em-user">
@@ -911,7 +915,7 @@ function ContaNova() {
 function UsoEmail() {
   const { t } = useVH();
   return (
-    <ComEmail>
+    <ComEmail ligar>
       {({ d, info, ler }) => {
         const rows = [...caixasNormais(info)].sort((a, b) => b.usadoMb - a.usadoMb);
         const total = rows.reduce((n, c) => n + c.usadoMb, 0);

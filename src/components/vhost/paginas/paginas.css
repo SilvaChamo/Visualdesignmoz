@@ -14988,6 +14988,12 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
    margin-top: 0
 }
 
+/* Em «Contas de e-mail» o cartão vem logo abaixo da lista vazia, que deixa de encher o resto da página (Silva, 30/11/2026) */
+.vh .em-lista-card:has(> .sem-email) > .tbl {
+   flex: 0 0 auto;
+   margin-bottom: calc(24px * var(--z, 1))
+}
+
 /* Telemóvel (≤768): a lista de DNS com a mesma disposição do computador — o lápis de editar na coluna «Acção» (só o ícone), o nome inteiro, o
    conteúdo numa caixa como no computador — e a tabela desliza na horizontal (Silva, 26/10/2026) */
 @media (max-width: 768px) {
