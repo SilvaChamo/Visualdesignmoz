@@ -816,4 +816,6 @@ body.vm-rz iframe{pointer-events:none}
 .it .cb{top:16px}
 .it .star{top:40px;left:10px}
 .it .dot{top:62px;left:15px}
+/* a selecção na lista é a direito, sem cantos redondos */
+.it.sel,.it.chk{border-radius:0}
 `;
