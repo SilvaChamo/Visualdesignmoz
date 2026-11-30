@@ -311,7 +311,7 @@ export const CLIENTE_JS = String.raw`
     moveTo(ids,'trash',ids.length>1?ids.length+' conversas movidas para a Lixeira':'Conversa movida para a Lixeira');
   };
   bulk=function(a){
-    var ids=[].concat([].slice.call(S.checked));if(!ids.length)return;
+    var ids=Array.from(S.checked);if(!ids.length)return; /* S.checked é um Set: o slice devolvia sempre uma lista vazia */
     if(a==='b-arch')archive(ids);else if(a==='b-del')del(ids);
     else if(a==='b-read'||a==='b-unread'){S.checked.clear();marcaLida(ids,a==='b-read');renderAll()}
     else if(a==='b-star'){S.checked.clear();marcaEstrela(ids,true);renderAll()}
@@ -370,6 +370,8 @@ export const CLIENTE_JS = String.raw`
   /* itens dos menus que mexiam só em dados de exemplo */
   var _menu=menu;
   menu=function(items,anchor,o){
+    /* «Mover para a pasta» dos seleccionados: o «Spam» dali move os seleccionados, não a mensagem aberta */
+    if(anchor&&anchor.dataset&&anchor.dataset.act==='b-move')return _menu(items,anchor,o);
     var m=get(S.sel);
     function ajusta(l){
       return l.map(function(it){
