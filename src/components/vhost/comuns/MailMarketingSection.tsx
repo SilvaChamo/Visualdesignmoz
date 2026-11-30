@@ -247,6 +247,24 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
   const [showNewListPopup, setShowNewListPopup] = useState(false);
   const [newListTitle, setNewListTitle] = useState("");
   const [addContactList, setAddContactList] = useState<string | null>(null);
+  // a lista aparece logo e grava-se por trás: o pedido espera pelos outros e, sem sinal, parecia não funcionar
+  const criarNovaLista = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const nome = newListTitle.trim();
+    if (!nome) return;
+    const antes = listas;
+    setListas([...new Set([...antes, nome])]);
+    setShowNewListPopup(false);
+    setNewListTitle("");
+    try {
+      setListas(await criarLista(selectedSite, nome));
+    } catch (error: any) {
+      setListas(antes);
+      setNewListTitle(nome);
+      setShowNewListPopup(true);
+      toast.error(error.message || "Erro ao criar lista");
+    }
+  };
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
   const [showValidationError, setShowValidationError] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -581,27 +599,14 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
       {showNewListPopup && (
         <ModalPortal>
           <div className="fixed inset-0 bg-slate-900/20 dark:bg-black/60 flex items-center justify-center z-[100]">
-            <div className="bg-white dark:bg-zinc-900 rounded-xl p-5 w-full max-w-sm mx-4">
+            <form onSubmit={criarNovaLista} className="bg-white dark:bg-zinc-900 rounded-xl p-5 w-full max-w-sm mx-4">
               <h3 className="text-lg font-black text-slate-900 dark:text-white mb-3">Nova Lista</h3>
               <input autoFocus type="text" placeholder="Ex: Clientes VIP..." value={newListTitle} onChange={(e) => setNewListTitle(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 dark:text-white rounded-lg text-sm mb-3" />
               <div className="flex gap-3">
-                <button
-                  onClick={async () => {
-                    if (!newListTitle) return;
-                    try {
-                      const updated = await criarLista(selectedSite, newListTitle);
-                      setListas(updated);
-                      setNewListTitle("");
-                      setShowNewListPopup(false);
-                    } catch (error: any) {
-                      toast.error(error.message || "Erro ao criar lista");
-                    }
-                  }}
-                  className="flex-1 bg-black text-white py-2 rounded-lg text-[10px] font-black uppercase"
-                >Adicionar</button>
-                <button onClick={() => setShowNewListPopup(false)} className="flex-1 bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 py-2 rounded-lg text-[10px] font-black uppercase">Cancelar</button>
+                <button type="submit" className="flex-1 bg-black text-white py-2 rounded-lg text-[10px] font-black uppercase">Adicionar</button>
+                <button type="button" onClick={() => setShowNewListPopup(false)} className="flex-1 bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 py-2 rounded-lg text-[10px] font-black uppercase">Cancelar</button>
               </div>
-            </div>
+            </form>
           </div>
         </ModalPortal>
       )}
