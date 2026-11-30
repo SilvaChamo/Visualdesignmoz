@@ -97,6 +97,7 @@ export const INGLES: Record<string, string> = {
   'Rascunho guardado neste aparelho': 'Draft saved on this device',
   'Sem ligação: os anexos só se descarregam com rede': 'Offline: attachments can only be downloaded when online',
   'Sem ligação: isto ainda não está guardado neste aparelho.': 'Offline: this is not saved on this device yet.',
+  'Não foi possível sair. Verifique a ligação e tente outra vez.': 'Could not sign out. Check your connection and try again.',
   'Já pode programar e-mails e baixar o VhostMail para o seu computador.': 'You can now schedule e-mails and download VhostMail to your computer.',
   'Baixar agora': 'Download now',
   'Adicionar conta do Gmail': 'Add Gmail account',
