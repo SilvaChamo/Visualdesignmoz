@@ -1,5 +1,8 @@
 // Inglês do painel — 13-extras (auditoria de 27/10/2026). Chave = texto em português tal como está no código.
 export const extras: Record<string, string> = {
+ "Roundcube": "Roundcube",
+ "Abrir Roundcube": "Open Roundcube",
+ "Abrir o webmail com entrada automática": "Open webmail with automatic sign-in",
  "{0} — Dashboard": "{0} — Dashboard",
  "| Expira:": "| Expires:",
  "| RAM:": "| RAM:",

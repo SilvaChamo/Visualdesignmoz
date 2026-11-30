@@ -3,7 +3,7 @@
 // Menu E-mail do painel Utilizador (páginas copiadas do DirectAdmin, ligadas ao Hestia por /api/vhost/email):
 // Contas de e-mail (+ nova, uso), Reencaminhamentos (+ novo, a partir de texto), Respostas automáticas, Mensagens
 // de férias, Filtros anti-spam, Listas de correio, Registos MX, Rastreio de e-mail e Migração de e-mail; nos
-// Extras, Webmail (Roundcube) e Mailmarketing (a plataforma do site). Tudo usa o domínio escolhido no seletor.
+// Extras, Webmail (VhostMail), Roundcube e Mailmarketing (a plataforma do site). Tudo usa o domínio escolhido no seletor.
 import { useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { useVH, type VH, TopoCartao } from '../context';
@@ -38,6 +38,19 @@ import { corUso } from '../cor-uso';
     });
   }
   DESC['utilizador/mailmarketing'] = ['Campanhas, newsletters e contactos', 'Campaigns, newsletters and contacts'];
+  // o Roundcube ao lado do Webmail, que abre o VhostMail (Silva, 01/12/2026)
+  if (extras && !extras[1].some((it) => it.id === 'roundcube')) {
+    extras[1].splice(extras[1].findIndex((it) => it.id === 'webmail') + 1, 0, {
+      id: 'roundcube',
+      fa: 'fa-inbox',
+      t: 'Roundcube',
+      c: 'c4',
+      da: '/roundcube',
+      f: ['Abrir o webmail com entrada automática'],
+      hx: { s: 'sim', cmd: '', n: '' },
+    });
+  }
+  DESC['utilizador/roundcube'] = ['Abrir o correio no Roundcube', 'Open your e-mail in Roundcube'];
 }
 
 // ---------- Dados ----------
@@ -2428,7 +2441,7 @@ function CatchAll() {
 }
 export const catchAllPagina: ScreenFn = () => ({ title: 'Catch-all', body: <CatchAll /> });
 
-// ---------- Extras: Webmail (Roundcube) ----------
+// ---------- Extras: Roundcube (as caixas do domínio, cada uma com entrada automática) ----------
 function Webmail() {
   const { t, me } = useVH();
   return (
@@ -2460,16 +2473,24 @@ function Webmail() {
     </ComEmail>
   );
 }
-export const webmailPagina: ScreenFn = (vh) => ({
-  title: 'Webmail',
+export const roundcubePagina: ScreenFn = (vh) => ({
+  title: 'Roundcube',
   actions: (
     <a className="btn r" href={webmailUrl(vh.me, dominioEmail(vh))} target="_blank" rel="noreferrer">
       <i className="fa-solid fa-inbox" />
-      {vh.t('Abrir webmail')}
+      {vh.t('Abrir Roundcube')}
     </a>
   ),
   body: <Webmail />,
 });
+/** Extras › Webmail: o VhostMail na caixa do domínio escolhido (a do próprio, se lá estiver). Sem caixas nesse domínio fica
+ *  a página das caixas, que diz o que falta (Silva, 01/12/2026) */
+export const webmailPagina: ScreenFn = (vh) => {
+  const d = dominioEmail(vh);
+  const caixas = vh.a.mails.filter((m) => m.dom === d).map((m) => m.user + '@' + m.dom);
+  const caixa = caixas.find((c) => c === vh.a.email) || caixas[0];
+  return caixa ? vhostmailPagina('entrada', caixa)(vh) : { ...roundcubePagina(vh), title: 'Webmail' };
+};
 
 // ---------- Extras: Mailmarketing (a plataforma do site da VisualDesign, com os domínios desta conta) ----------
 const MailMarketingSection = dynamic(() => import('@/components/vhost/comuns/MailMarketingSection').then((m) => m.MailMarketingSection), {

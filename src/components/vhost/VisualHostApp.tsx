@@ -1688,7 +1688,8 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
                               // ao abrir um grupo, o primeiro item fica activo (Silva, 21/10/2026); fechar um grupo aberto só o fecha
                               const abrir = !st.open[k];
                               toggleGrp(k);
-                              if (abrir && !(level === 'admin' && g === 'Configurações de acesso')) go(vis[0].id);
+                              // Extras não: o primeiro é o Webmail, que abre o VhostMail em ecrã inteiro e tapava os outros itens
+                              if (abrir && g !== 'Extras' && !(level === 'admin' && g === 'Configurações de acesso')) go(vis[0].id);
                             }}
                           >
                             <span>{t(soDominio && g === 'Compras e encomendas' ? 'Compras' : g)}</span>

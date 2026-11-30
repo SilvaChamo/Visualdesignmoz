@@ -21,6 +21,7 @@ const TITULOS: Record<string, [string, string]> = {
   'Importar e-mails': ['Trazer e-mails de outro serviço', 'Bring e-mails from another service'],
   'Migração de e-mail': ['Mudar o e-mail para aqui', 'Move your e-mail here'],
   Webmail: ['Aceder ao correio', 'Open your mailbox'],
+  Roundcube: ['Aceder ao correio', 'Open your mailbox'],
   'Força bruta': ['Tentativas bloqueadas', 'Blocked attempts'],
   Redirecionamentos: ['Regras de redirecionamento', 'Redirect rules'],
   'Proteção hotlink': ['Proteja as suas imagens de outros sites', 'Protect your images from other sites'],

@@ -29,7 +29,7 @@ import { quarentenaPagina } from './paginas/quarentena';
 import { lixeiraPagina } from './paginas/lixeira';
 import { facturacaoPagina } from './paginas/facturacao';
 import { acessosPlanos } from './paginas/acessos';
-import { catchAllPagina, emailPagina, feriasPagina, listasPagina, mailmarketingPagina, migracaoPagina, mxPagina, rastreioPagina, reencaminhamentosPagina, respostasPagina, spamPagina, webmailPagina } from './paginas/email';
+import { catchAllPagina, emailPagina, feriasPagina, listasPagina, mailmarketingPagina, migracaoPagina, mxPagina, rastreioPagina, reencaminhamentosPagina, respostasPagina, roundcubePagina, spamPagina, webmailPagina } from './paginas/email';
 import { apontadores, bdPagina, dnsPagina, dominios, ftpPagina, hotlink, phpPagina, phpmyadminPagina, redirecionamentos, sslPagina } from './paginas/dominios';
 import { ThemeCustomizerView, temaBase } from './paginas/tema';
 import { FEATS, GLOBAL, HX, HX_INFO, LEVELS, LOGIN_AS, MENU, PKGS, REMOVED, ROLE_INFO, ROLE_LEVELS, ROLES } from './generated/data';
@@ -803,6 +803,7 @@ export const SCREENS: Record<string, ScreenFn> = {
   'utilizador/rastreio': rastreioPagina,
   'utilizador/imapsync': migracaoPagina,
   'utilizador/webmail': webmailPagina,
+  'utilizador/roundcube': roundcubePagina,
   'utilizador/mailmarketing': mailmarketingPagina,
   // Avançado (páginas copiadas do DirectAdmin — ver paginas/avancado.tsx; o Catch-all está em paginas/email.tsx)
   'utilizador/handlers': handlersPagina,
