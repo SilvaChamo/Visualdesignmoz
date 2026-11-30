@@ -1,15 +1,25 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { sendEmail } from '@/lib/email-service';
 import { requireAdminOrReseller } from '@/lib/panel-api-auth';
+import { cleanRecipients, extractEmail } from '@/lib/fila-de-envio';
+import { allRows, EnqueueError, enqueueCampaign } from '@/lib/fila-de-envio-servidor';
+import { getMarketingFromEmail } from '@/lib/smtp-mail';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
 const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
-export async function GET() {
+// a newsletter é da VisualDesign: um revendedor não vê as campanhas de todos nem envia aos subscritores
+async function requireAdmin() {
     const auth = await requireAdminOrReseller();
+    if ('error' in auth) return auth;
+    if (auth.user.role !== 'admin') return { error: NextResponse.json({ error: 'Acesso restrito a administradores' }, { status: 403 }) };
+    return auth;
+}
+
+export async function GET() {
+    const auth = await requireAdmin();
     if ('error' in auth) return auth.error;
 
     const { data, error } = await supabaseAdmin
@@ -22,7 +32,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-    const auth = await requireAdminOrReseller();
+    const auth = await requireAdmin();
     if ('error' in auth) return auth.error;
 
     try {
@@ -32,82 +42,46 @@ export async function POST(request: Request) {
         if (!subject || !content_html) {
             return NextResponse.json({ error: 'Subject and Content are required' }, { status: 400 });
         }
-        
-        // 1. Create campaign record
+        const senderEmail = extractEmail(body.sender_email || getMarketingFromEmail());
+
+        if (send_now) {
+            // vai pela fila, só para os subscritores da própria newsletter (painel «admin»)
+            const subscribers = await allRows<{ email: string }>((from, to) =>
+                supabaseAdmin.from('newsletter_subscribers').select('email').eq('metadata->>panel', 'admin').order('id').range(from, to));
+            const recipients = cleanRecipients(subscribers.map((s) => s.email));
+            if (!recipients.length) return NextResponse.json({ error: 'Sem subscritores.' }, { status: 400 });
+            const campaign = await enqueueCampaign({
+                subject,
+                content: content_html,
+                recipients,
+                senderEmail,
+                senderName: 'VisualDesign',
+                ownerEmail: auth.user.email || senderEmail,
+            });
+            return NextResponse.json({
+                success: true,
+                queued: true,
+                campaign_id: campaign.id,
+                stats: { total: campaign.queued, success: 0, fail: 0, skipped: campaign.skipped }
+            });
+        }
+
         const { data: campaign, error: campaignError } = await supabaseAdmin
             .from('email_campaigns')
             .insert({
                 subject,
                 content_html,
-                status: send_now ? 'sent' : 'draft',
-                sender_email: body.sender_email || 'admin@your-domain.com',
+                status: 'draft',
+                sender_email: senderEmail,
                 target_audiences: body.target_audiences || [],
                 created_at: new Date().toISOString()
             })
             .select()
             .single();
-            
+
         if (campaignError) return NextResponse.json({ error: campaignError.message }, { status: 500 });
-        
-        if (send_now) {
-            // 2. Fetch all active subscribers
-            const { data: subscribers, error: subError } = await supabaseAdmin
-                .from('newsletter_subscribers')
-                .select('*')
-                .eq('status', 'subscribed');
-                
-            if (subError) {
-                await supabaseAdmin.from('email_campaigns').update({ status: 'failed' }).eq('id', campaign.id);
-                return NextResponse.json({ error: subError.message }, { status: 500 });
-            }
-            
-            // 3. Send emails (for simplicity, we send them sequentially here, but ideally this would be a background job)
-            let successCount = 0;
-            let failCount = 0;
-            
-            for (const sub of subscribers) {
-                try {
-                    await sendEmail({
-                        to: sub.email,
-                        subject: subject,
-                        html: content_html
-                    });
-                    
-                    await supabaseAdmin.from('email_campaign_logs').insert({
-                        campaign_id: campaign.id,
-                        subscriber_id: sub.id,
-                        status: 'delivered'
-                    });
-                    successCount++;
-                } catch (err: any) {
-                    await supabaseAdmin.from('email_campaign_logs').insert({
-                        campaign_id: campaign.id,
-                        subscriber_id: sub.id,
-                        status: 'failed',
-                        error_message: err.message
-                    });
-                    failCount++;
-                }
-            }
-            
-            // 4. Update campaign status
-            await supabaseAdmin.from('email_campaigns').update({
-                status: 'sent',
-                sent_at: new Date().toISOString(),
-                total_recipients: subscribers.length,
-                successful_sends: successCount,
-                failed_sends: failCount
-            }).eq('id', campaign.id);
-            
-            return NextResponse.json({ 
-                success: true, 
-                campaign_id: campaign.id,
-                stats: { total: subscribers.length, success: successCount, fail: failCount }
-            });
-        }
-        
         return NextResponse.json(campaign);
     } catch (error: any) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        return NextResponse.json({ error: error.message }, { status: error instanceof EnqueueError ? 400 : 500 });
     }
 }
