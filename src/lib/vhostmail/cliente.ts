@@ -820,6 +820,12 @@ body.vm-rz iframe{pointer-events:none}
 .it .dot{top:62px;left:15px}
 /* a selecção na lista é a direito, sem cantos redondos */
 .it.sel,.it.chk{border-radius:0}
+/* «Resumo com IA» e «Traduzir» por baixo do título: ao lado apertavam-no em várias linhas */
+@media (min-width:901px){
+  .rtitle{flex-wrap:wrap;gap:6px 16px}
+  .rtitle h1{flex:0 0 100%;overflow-wrap:anywhere}
+  .rtitle h1+.ai{margin-left:-8px}
+}
 /* ecrãs abaixo de 13 polegadas: a letra dos e-mails desce com o tamanho do aparelho (computador pequeno, tablet, telemóvel) */
 @media (max-width:1279px){
   .it .from{font-size:14px}
