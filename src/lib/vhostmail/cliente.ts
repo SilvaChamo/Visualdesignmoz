@@ -324,6 +324,36 @@ export const CLIENTE_JS = String.raw`
   };
 
   /* ---- traduzir a mensagem para português (botão ao lado de «Resumo com IA») ---- */
+  /* No computador o Chrome traduz no próprio aparelho: sem limite de tamanho e o texto não sai daqui (Silva, 30/11/2026).
+     Sem esse tradutor (telemóvel, outros navegadores), se falhar ou ficar 60 s parado, segue-se pelo servidor. */
+  function noAparelho(assunto,texto){
+    return new Promise(function(ok,falhou){
+      var prazo;
+      function andou(){clearTimeout(prazo);prazo=setTimeout(falhou,60000)}
+      function vigiar(x){x.addEventListener('downloadprogress',andou)}
+      window.LanguageDetector.create({monitor:vigiar}).then(function(d){return d.detect(texto.slice(0,3000))}).then(function(r){
+        var de=(r[0]||{}).detectedLanguage||'und';
+        if(de==='pt')return {idioma:de};
+        if(de==='und')throw new Error('sem língua');
+        andou();
+        return window.Translator.create({sourceLanguage:de,targetLanguage:'pt',monitor:vigiar}).then(function(t){
+          /* linha a linha, para manter os parágrafos; as muito compridas vão aos pedaços */
+          function linha(l){
+            if(!l.trim())return Promise.resolve(l);
+            return l.match(/[\s\S]{1,2000}(?=\s|$)|[\s\S]{1,2000}/g).reduce(function(antes,p){
+              return antes.then(function(feito){return t.translate(p.trim()).then(function(x){andou();return feito?feito+' '+x:x})});
+            },Promise.resolve(''));
+          }
+          /* no texto simples as frases vêm partidas a meio da linha: juntam-se antes */
+          var linhas=texto.replace(/\r/g,'').replace(/([^\n]{55,}[^\n.!?:])\n(?=[a-zà-ÿ])/g,'$1 ').split('\n');
+          return [assunto].concat(linhas).reduce(function(antes,l){
+            return antes.then(function(feitas){return linha(l).then(function(x){feitas.push(x);return feitas})});
+          },Promise.resolve([])).then(function(f){return {idioma:de,traducoes:[f[0],f.slice(1).join('\n')]}});
+        });
+      }).then(function(r){clearTimeout(prazo);ok(r)},function(e){clearTimeout(prazo);falhou(e)});
+      andou();
+    });
+  }
   function textoDe(m){
     var x=m._cor||{};
     if(x.texto&&String(x.texto).trim())return String(x.texto);
@@ -353,8 +383,11 @@ export const CLIENTE_JS = String.raw`
     var texto=textoDe(m);
     if(!texto.trim()){toast('Esta mensagem não tem texto para traduzir');return}
     m._tradBusy=true;renderRead();
-    fetch('/api/vhost/traduzir',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({textos:[m.subj||'',texto],para:'pt'})})
-      .then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(j.erro||'Não foi possível traduzir.');return j})})
+    noAparelho(m.subj||'',texto)
+      .catch(function(){
+        return fetch('/api/vhost/traduzir',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({textos:[m.subj||'',texto],para:'pt'})})
+          .then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(j.erro||'Não foi possível traduzir.');return j})});
+      })
       .then(function(j){
         m._tradBusy=false;
         if(j.idioma==='pt'){toast('A mensagem já está em português');renderRead();return}
