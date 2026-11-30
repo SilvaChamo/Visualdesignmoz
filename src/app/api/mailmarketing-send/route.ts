@@ -5,6 +5,7 @@ import { isBrevoApiConfigured } from '@/lib/brevo-mail';
 import { getDefaultFromForDomain } from '@/lib/email-domains';
 import { cleanRecipients, extractEmail, isEmail } from '@/lib/fila-de-envio';
 import { EnqueueError, enqueueCampaign, queueStatus, runQueue } from '@/lib/fila-de-envio-servidor';
+import { topUpWarmup } from '@/lib/aquecimento-diario';
 import { domainAllowed, normalizeDomain, requireMailSession } from '@/lib/mailmarketing-acesso';
 import { clientContacts, contactLists } from '@/lib/mailmarketing-contactos';
 
@@ -76,11 +77,13 @@ export async function POST(req: NextRequest) {
   }
 }
 
-/** GET: números reais da fila; com action=process-queue, uma passagem da fila (tarefa do servidor ou administrador). */
+/** GET: números reais da fila; com action=process-queue, uma passagem da fila; com action=warmup-topup, o envio das 18h que
+ * completa o lote do aquecimento (as duas são tarefas do servidor, ou o administrador). */
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    if (searchParams.get('action') === 'process-queue') {
+    const action = searchParams.get('action');
+    if (action === 'process-queue' || action === 'warmup-topup') {
       const secret = searchParams.get('secret');
       const authHeader = req.headers.get('authorization') || '';
       const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
@@ -90,7 +93,8 @@ export async function GET(req: NextRequest) {
         if ('error' in auth) return auth.error;
         if (auth.user.role !== 'admin') return fail('Acesso restrito a administradores', 403);
       }
-      return NextResponse.json({ success: true, mode: 'queue-processor', ...(await runQueue()) });
+      const result = action === 'process-queue' ? await runQueue() : await topUpWarmup();
+      return NextResponse.json({ success: true, mode: action, ...result });
     }
 
     const auth = await requireMailSession();
