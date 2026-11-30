@@ -169,13 +169,16 @@ export function RelatorioDns({ dominio, itens, onFechar }: { dominio: string; it
   );
 }
 
-export type ResultadoDns = { ok: boolean; aviso: string; itens: ItemRel[] };
+export type EmailForaAviso = { quem: string; mx: string[]; siteVercel?: boolean };
+export type ResultadoDns = { ok: boolean; aviso: string; itens: ItemRel[]; confirmar?: EmailForaAviso; cancelado?: boolean };
 /** Pede ao servidor que reprocesse o DNS de um domínio e devolve o relatório. `ligarEmail`: o ecrã de e-mail usa o mesmo
- *  botão e, se o domínio ainda não recebe e-mail neste servidor, o servidor liga-o antes de repor os registos */
-export async function reprocessarUm(vh: VH, dominio: string, ligarEmail = false): Promise<ResultadoDns> {
+ *  botão e, se o domínio ainda não recebe e-mail neste servidor, o servidor liga-o antes de repor os registos (por omissão: o botão
+ *  liga tudo ao domínio, Silva 30/11/2026). `email`: o que se escolheu no aviso de e-mail gerido fora */
+export async function reprocessarUm(vh: VH, dominio: string, ligarEmail = true, email?: 'continuar' | 'so-site'): Promise<ResultadoDns> {
   try {
-    const r = await fetch('/api/vhost/dominio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conta: vh.me, acao: 'dns-reprocessar', dominio, ...(ligarEmail ? { ligarEmail: true } : {}) }) });
-    const j = (await r.json().catch(() => ({}))) as { erro?: string; aviso?: string; relatorio?: ItemRel[] };
+    const r = await fetch('/api/vhost/dominio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conta: vh.me, acao: 'dns-reprocessar', dominio, ...(ligarEmail ? { ligarEmail: true } : {}), ...(email ? { email } : {}) }) });
+    const j = (await r.json().catch(() => ({}))) as { erro?: string; aviso?: string; relatorio?: ItemRel[]; confirmar?: EmailForaAviso };
+    if (j.confirmar) return { ok: false, aviso: j.erro || '', itens: [], confirmar: j.confirmar };
     if (!r.ok) return { ok: false, aviso: j.erro || 'A alteração falhou', itens: [{ nome: 'DNS', estado: 'falhou', detalhe: j.erro || 'A alteração falhou' }] };
     return { ok: true, aviso: j.aviso || 'DNS reprocessado', itens: j.relatorio || [] };
   } catch {
@@ -183,21 +186,85 @@ export async function reprocessarUm(vh: VH, dominio: string, ligarEmail = false)
   }
 }
 
+type EscolhaEmail = 'continuar' | 'so-site' | 'cancelar';
+/** Aviso antes de mexer num domínio com o e-mail gerido fora (Silva, 30/11/2026). Fechar a janela de qualquer forma é cancelar */
+function AvisoEmailFora({ dominio, info, decidir }: { dominio: string; info: EmailForaAviso; decidir: (x: EscolhaEmail) => void }) {
+  const { t, closeM } = useVH();
+  const aberta = useRef(false);
+  useEffect(() => {
+    aberta.current = true;
+    return () => {
+      aberta.current = false;
+      // adiado: em desenvolvimento o React desmonta e volta a montar logo a seguir
+      setTimeout(() => {
+        if (!aberta.current) decidir('cancelar');
+      }, 0);
+    };
+  }, [decidir]);
+  const escolher = (x: EscolhaEmail) => {
+    decidir(x);
+    closeM();
+  };
+  return (
+    <>
+      <h3>{t('E-mail gerido fora deste servidor')}</h3>
+      <p>
+        <b>{dominio}</b>
+        {': '}
+        {info.quem ? (
+          <>
+            {t('o e-mail está a ser gerido por')} <b>{info.quem}</b>.
+          </>
+        ) : (
+          t('não foi possível confirmar quem recebe o e-mail.')
+        )}
+      </p>
+      <p>{t('Se continuar, o e-mail passa para este servidor e os e-mails novos deixam de chegar onde chegam hoje.')}</p>
+      <p>{t('«Só o site» não mexe no e-mail.')}</p>
+      {info.siteVercel && <p>{t('O site está na Vercel e fica como está.')}</p>}
+      <div className="mfoot">
+        <button className="btn g" onClick={() => escolher('cancelar')}>
+          {t('Cancelar')}
+        </button>
+        <button className="btn g" onClick={() => escolher('so-site')}>
+          {t('Só o site')}
+        </button>
+        <button className="btn r" onClick={() => escolher('continuar')}>
+          {t('Continuar')}
+        </button>
+      </div>
+    </>
+  );
+}
+function perguntarEmailFora(vh: VH, dominio: string, info: EmailForaAviso) {
+  return new Promise<EscolhaEmail>((decidir) => vh.openM(<AvisoEmailFora key={dominio} dominio={dominio} info={info} decidir={decidir} />));
+}
+
 /** Reprocessar o DNS de vários domínios, um a um, e mostrar numa janela o relatório de cada um: repõe o site e o
  *  e-mail (SPF, DKIM, DMARC, MX), serve domínios registados em qualquer registador e confere no fim. */
-export async function reprocessarVarios(vh: VH, nomes: string[], ligarEmail = false) {
+export async function reprocessarVarios(vh: VH, nomes: string[], ligarEmail = true) {
   const { t, openM, closeM } = vh;
   const resultados: { d: string; r: ResultadoDns }[] = [];
   for (const [i, dominio] of nomes.entries()) {
     vh.toast(t('A reprocessar o DNS…') + ' ' + dominio + ' (' + (i + 1) + '/' + nomes.length + ')');
-    resultados.push({ d: dominio, r: await reprocessarUm(vh, dominio, ligarEmail) });
+    let r = await reprocessarUm(vh, dominio, ligarEmail);
+    if (r.confirmar) {
+      const escolha = await perguntarEmailFora(vh, dominio, r.confirmar);
+      r = escolha === 'cancelar' ? { ok: false, aviso: '', itens: [], cancelado: true } : await reprocessarUm(vh, dominio, ligarEmail, escolha);
+    }
+    resultados.push({ d: dominio, r });
+  }
+  const feitos = resultados.filter((x) => !x.r.cancelado);
+  if (!feitos.length) {
+    vh.toast(t('Cancelado. Nada foi alterado.'));
+    return resultados.map((x) => x.r);
   }
   vh.toast(t('DNS reprocessado'));
   openM(
     <>
       <h3>{t('DNS reprocessado')}</h3>
       <div style={{ display: 'grid', gap: 12, margin: '14px 0', maxHeight: '60vh', overflowY: 'auto' }}>
-        {resultados.map(({ d, r }) => (
+        {feitos.map(({ d, r }) => (
           <RelatorioDns key={d} dominio={d} itens={r.itens} />
         ))}
       </div>
