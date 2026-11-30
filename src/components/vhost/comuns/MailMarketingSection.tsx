@@ -292,7 +292,6 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [showReputationInfo, setShowReputationInfo] = useState(false);
   
-  const [lastSendData, setLastSendData] = useState<any>(null);
   const [domainReputation, setDomainReputation] = useState<any>(null);
   const [loadingReputation, setLoadingReputation] = useState(false);
   const [domainEmails, setDomainEmails] = useState<string[]>([]);
@@ -304,9 +303,7 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
     try {
       const response = await fetch(`/api/mailmarketing-send?domain=${encodeURIComponent(selectedSite)}`);
       const data = await response.json();
-      if (data.success) {
-        setDomainReputation(data.reputation);
-      }
+      setDomainReputation(data.success ? data.reputation : null);
     } catch (error) {
       console.error("Erro ao buscar reputação:", error);
     } finally {
@@ -403,25 +400,6 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
     }
   }, [campaignToResend]);
 
-  const normalizeDomain = (value?: string | null) =>
-    (value || '')
-      .toLowerCase()
-      .trim()
-      .replace(/^https?:\/\//, '')
-      .replace(/^www\./, '')
-      .replace(/^mail\./, '')
-      .replace(/\/.*$/, '');
-
-  const allowedDomains = new Set(
-    (sites || [])
-      .map((s: any) => normalizeDomain(s?.domain))
-      .filter(Boolean)
-      .concat(selectedSite ? [normalizeDomain(selectedSite)] : [])
-  );
-
-  const isPlatformDomain = (domain: string) =>
-    domain.includes('visualdesign') || domain.includes('visualdesigne');
-
   const handlePlanToggle = (plan: string) => {
     if (selectedPlans.includes(plan)) {
       setSelectedPlans(selectedPlans.filter((p: string) => p !== plan));
@@ -462,41 +440,16 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
         finalHtml += `</ul></div>`;
       }
 
-      let allRecipients: { id?: string, email: string }[] = [];
-
-      if (selectedPlans.length > 0) {
-        const data = await listarSubscritores(selectedSite);
-
-        if (data) {
-          const filteredData = data.filter((s: any) => {
-            const contactDomain = normalizeDomain(s?.metadata?.domain);
-            if (!getContactLists(s).some(l => selectedPlans.includes(l))) return false;
-            if (!contactDomain || isPlatformDomain(contactDomain)) return true;
-            return allowedDomains.size > 0 && allowedDomains.has(contactDomain);
-          });
-          allRecipients = [...allRecipients, ...filteredData.map((s: any) => ({ email: s.email }))];
-        }
-      }
-
-      if (allRecipients.length === 0) {
-        toast.error("Nenhum destinatário encontrado na sua lista de emails.");
-        setIsSending(false);
-        return;
-      }
-
-      const emailList = Array.from(new Set(allRecipients.map((r: any) => r.email))).filter(Boolean);
       const targetDomain = selectedSite || process.env.NEXT_PUBLIC_DEFAULT_DOMAIN || 'visualdesign.pt';
 
       const clientName = user?.user_metadata?.full_name || user?.user_metadata?.nome || senderEmail?.split('@')[0] || user?.email?.split('@')[0] || '';
       const clientEmail = senderEmail || user?.email || '';
 
-      setLastSendData({ emailList, finalHtml, targetDomain, clientName, clientEmail });
-
       const response = await fetch('/api/mailmarketing-send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          to: emailList,
+          lists: selectedPlans,
           subject,
           content: finalHtml,
           domain: targetDomain,
@@ -509,28 +462,11 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
       const result = await response.json();
       
       if (!response.ok) {
-        if (result.code === 'DAILY_LIMIT_EXCEEDED') {
-          toast.error(`⚠️ ${result.error}`, { duration: 5000 });
-          setIsSending(false);
-          return;
-        }
         throw new Error(result.error || result.message || "Erro ao enviar mensagem");
       }
-      
-      if (result.queued) {
-        toast.success(result.message || `Campanha enfileirada para ${emailList.length} contactos.`);
-      } else {
-        const sentCount = result?.details?.success ?? 0;
-        const failedCount = result?.details?.failed ?? emailList.length;
 
-        if (sentCount === 0) {
-          throw new Error(result?.details?.errors?.[0] || "Nenhum email foi entregue. Verifique a configuração SMTP.");
-        } else if (failedCount > 0) {
-          toast.warning(`Envio parcial: ${sentCount} entregue(s), ${failedCount} falha(s).`);
-        } else {
-          toast.success(`Campanha enviada com sucesso para ${sentCount} contactos!`);
-        }
-      }
+      toast.success(result.message);
+      fetchReputation();
 
       setAttachments([]);
       setShowSuccessDialog(true);
@@ -662,11 +598,11 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
                 <div className="flex items-center justify-between mb-3">
                    <div>
                      <span className="text-sm font-bold text-slate-700 dark:text-zinc-300">Limite Diário</span>
-                     <div className="text-[10px] text-red-500 font-medium">200 emails disponíveis</div>
+                     <div className="text-[10px] text-red-500 font-medium">{`${domainReputation.remainingToday} de ${domainReputation.dailyLimit} emails disponíveis hoje`}</div>
                    </div>
                 </div>
                 <div className="h-2 bg-slate-200 dark:bg-zinc-700 rounded-full overflow-hidden">
-                   <div className="h-full bg-green-500" style={{ width: `${Math.min(((domainReputation.sentToday || 0) / 200) * 100, 100)}%` }} />
+                   <div className="h-full bg-green-500" style={{ width: `${Math.min(((domainReputation.sentToday || 0) / domainReputation.dailyLimit) * 100, 100)}%` }} />
                 </div>
               </div>
             )}
@@ -722,7 +658,7 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
           <div className="fixed inset-0 bg-slate-900/20 dark:bg-black/60 flex items-center justify-center z-[100]">
             <div className="bg-white dark:bg-zinc-900 rounded-xl p-10 w-full max-w-sm mx-4 text-center">
               <div className="w-16 h-16 bg-emerald-100 dark:bg-emerald-950/30 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4"><Check className="w-8 h-8" /></div>
-              <h3 className="text-xl font-black text-slate-900 dark:text-white mb-6">Campanha Enviada!</h3>
+              <h3 className="text-xl font-black text-slate-900 dark:text-white mb-6">Campanha na fila</h3>
               <button onClick={() => { setShowSuccessDialog(false); setSubject(""); setContent(""); }} className="w-full bg-emerald-600 text-white py-3.5 rounded-lg text-[10px] font-black uppercase">OK, Fechar Editor</button>
             </div>
           </div>
@@ -1044,7 +980,7 @@ function MailMarketingCampaigns({ selectedSite, currentUserEmail, onResend, isAc
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <div className="bg-white dark:bg-zinc-900 p-6 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm">
           <span className="text-[10px] font-black text-slate-400 dark:text-zinc-500 uppercase">Total Enviado</span>
-          <p className="text-3xl font-black mt-2 dark:text-white">{campaigns.reduce((a, b) => a + (b.recipient_count || 0), 0)}</p>
+          <p className="text-3xl font-black mt-2 dark:text-white">{campaigns.reduce((a, b) => a + (b.successful_sends || 0), 0)}</p>
         </div>
         <div className="bg-white dark:bg-zinc-900 p-6 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm">
           <span className="text-[10px] font-black text-slate-400 dark:text-zinc-500 uppercase">Campanhas</span>
@@ -1060,8 +996,8 @@ function MailMarketingCampaigns({ selectedSite, currentUserEmail, onResend, isAc
                 <div><h4 className="font-bold dark:text-white">{camp.subject}</h4><p className="text-[10px] text-slate-400 dark:text-zinc-500 uppercase font-black">{new Date(camp.created_at).toLocaleString()}</p></div>
               </div>
               <div className="flex items-center gap-4">
-                <span className="text-[10px] font-black uppercase tracking-wide text-slate-500">{camp.status === 'sent' ? 'Enviada' : camp.status === 'queued' ? 'Na fila' : camp.status === 'processing' ? 'A enviar' : camp.status === 'partial_failed' ? 'Parcial' : camp.status === 'failed' ? 'Falhou' : camp.status || '—'}</span>
-                <div className="text-right"><p className="text-sm font-black dark:text-white">{camp.total_recipients || camp.recipient_count || 0}</p></div>
+                <span className="text-[10px] font-black uppercase tracking-wide text-slate-500">{camp.status === 'sent' ? 'Enviada' : camp.status === 'queued' || camp.status === 'waiting' ? 'Na fila' : camp.status === 'processing' || camp.status === 'sending' ? 'A enviar' : camp.status === 'partial_failed' ? 'Parcial' : camp.status === 'failed' ? 'Falhou' : camp.status || '—'}</span>
+                <div className="text-right"><p className="text-sm font-black dark:text-white">{`${camp.successful_sends || 0}/${camp.total_recipients || camp.recipient_count || 0}`}</p>{camp.target_audiences?.stats?.bounced > 0 && <p className="text-[10px] text-red-500 font-medium">{`${camp.target_audiences.stats.bounced} devolvidos`}</p>}</div>
                 <button onClick={() => onResend && onResend(camp)} className="p-2 hover:bg-orange-50 dark:hover:bg-orange-950/30 text-slate-400 hover:text-orange-600 rounded-lg"><RefreshCw size={14} /></button>
                 <button onClick={async () => { if (confirm("Remover campanha?")) { await removerCampanha(camp.id, currentUserEmail || ''); fetchCampaigns(); } }} className="p-2 hover:bg-red-50 dark:hover:bg-red-950/30 text-slate-400 hover:text-red-600 rounded-lg"><Trash2 size={14} /></button>
               </div>

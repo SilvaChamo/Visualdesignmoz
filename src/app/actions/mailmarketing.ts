@@ -3,6 +3,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { cacheService } from '@/lib/cache-service'
 import { domainAllowed, normalizeDomain, requireMailSession, type MailSession } from '@/lib/mailmarketing-acesso'
+import { clientContacts } from '@/lib/mailmarketing-contactos'
+import { suppressedEmails } from '@/lib/fila-de-envio-servidor'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -37,27 +39,17 @@ export async function adminListarSubscritores(dominio?: string) {
     if (cached) return cached as any[];
 
     try {
-        // Filtrar já na query (usa o índice idx_subscribers_email_unique_by_scope) em vez
-        // de trazer a tabela toda e filtrar em JS — reduz o tempo de resposta real.
-        let query = supabaseAdmin
-            .from('newsletter_subscribers')
-            .select('id, email, full_name, metadata, created_at, updated_at')
-            .eq('metadata->>panel', PANEL_SCOPE_CLIENT)
-            .order('created_at', { ascending: false })
-
-        if (requestedDomain) {
-            query = query.eq('metadata->>domain', requestedDomain);
+        // quem anulou a subscrição ou foi devolvido sai das listas (continua registado, para não voltar a receber)
+        const contacts = await clientContacts(requestedDomain || undefined);
+        const blocked = new Map<string, Set<string>>();
+        for (const domain of new Set(contacts.map((c) => c.metadata?.domain || ''))) {
+            // antes de a fila existir na base de dados, a lista aparece inteira
+            blocked.set(domain, await suppressedEmails(domain).catch(() => new Set<string>()));
         }
+        const data = contacts.filter((c) => !blocked.get(c.metadata?.domain || '')?.has(c.email.toLowerCase()));
 
-        const { data, error } = await query;
-
-        if (error) {
-            console.error('ERRO AO FILTRAR POR DOMINIO:', error.message);
-            return [];
-        }
-
-        cacheService.set(cacheKey, data || [], SUBS_CACHE_TTL_MS);
-        return data || [];
+        cacheService.set(cacheKey, data, SUBS_CACHE_TTL_MS);
+        return data;
     } catch (error) {
         console.error('Erro no Server Action adminListarSubscritores:', error);
         return [];
@@ -403,6 +395,11 @@ export async function adminAdicionarSubscritor(dados: { email: string, full_name
         const validation = isValidEmail(normalizedEmail);
         if (!validation.valid) {
             throw new Error(validation.error || 'Email inválido');
+        }
+
+        const blocked = await suppressedEmails(normalizedDomain).catch(() => new Set<string>());
+        if (blocked.has(normalizedEmail)) {
+            throw new Error('Este endereço anulou a subscrição ou foi devolvido: não pode voltar à lista.');
         }
 
         // Verificar se email já existe APENAS NESTE DOMÍNIO
