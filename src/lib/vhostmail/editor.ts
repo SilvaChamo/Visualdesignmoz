@@ -332,6 +332,10 @@ export const EDITOR_JS = String.raw`
 `;
 
 export const EDITOR_CSS = String.raw`
+/* barra de formatação: Rasurado, Citação e Remover formatação à vista quando há largura; nos 3 pontinhos só quando não cabem
+   (Silva, 30/11/2026). As margens das duas listas encolhem para um tipo de letra de nome comprido também caber. */
+.fmt{container-type:inline-size}
+@container (min-width:600px){.fmt .xtra{display:flex}.fmt [data-fmt=more]{display:none}.fmt .sel{padding-left:4px;padding-right:4px}}
 /* língua da resposta: as duas versões lado a lado */
 .vm-lg2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 4px}
 .vm-lg2 label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}
