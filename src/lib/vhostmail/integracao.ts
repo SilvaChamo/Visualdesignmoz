@@ -483,6 +483,12 @@ body:not(.vm-bn-on) #drawer{top:40px}
 .vm-minhas button:hover{border-color:var(--brand);background:var(--hover)}
 .vm-minhas .av{width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:600;flex:none}
 .vm-minhas .em{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* o texto de um botão fica sempre numa só linha (Silva, 30/11/2026); nos dois cartões de «Adicionar conta» a margem encolhe para caber */
+.btn{white-space:nowrap}
+.addm .bt2 .btn{padding-left:6px;padding-right:6px}
+.addm{max-height:calc(100vh - 24px);overflow-y:auto}
+/* no telemóvel os dois cartões ficam um por baixo do outro: lado a lado, o texto do botão não cabia numa linha */
+@media (max-width:520px){.addm .bt2{flex-direction:column}.addm .bt2>div+div{border-left:0;border-top:1px solid var(--brand-soft2);margin-top:18px;padding-top:18px}}
 .vm-campo{position:relative}
 .vm-campo.com-seta input{padding-right:40px}
 .vm-seta{position:absolute;right:1px;top:1px;bottom:1px;width:36px;display:grid;place-items:center;color:var(--text-2);cursor:pointer}
