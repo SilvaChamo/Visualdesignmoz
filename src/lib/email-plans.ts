@@ -70,3 +70,6 @@ export function emailPlanOfPackages(...names: Array<string | null | undefined>):
   }
   return undefined;
 }
+
+/** Pacotes sem Mailmarketing: os de só e-mail e o básico (pedido do Silva, 10/10). Vale no menu do painel e no envio. */
+export const semMailmarketing = (nome: string) => /email|e-mail|b[aá]sico|basic/i.test(nome);

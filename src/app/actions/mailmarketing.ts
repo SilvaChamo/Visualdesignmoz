@@ -2,9 +2,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { cacheService } from '@/lib/cache-service'
-import { requirePanelBootstrapAccess } from '@/lib/panel-api-auth'
-import { listMirrorWebsites, listMirrorWebsitesForClientUser } from '@/lib/panel-mirror-read'
-import { isEmailPlanPackage } from '@/lib/email-plans'
+import { domainAllowed, normalizeDomain, requireMailSession, type MailSession } from '@/lib/mailmarketing-acesso'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -17,54 +15,9 @@ const CAMP_CACHE_TTL_MS = 60_000
 // com as politicas limitadas para admin.
 const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey)
 
-const normalizeDomain = (value?: string | null) =>
-    (value || '')
-        .toLowerCase()
-        .trim()
-        .replace(/^https?:\/\//, '')
-        .replace(/^www\./, '')
-        .replace(/^mail\./, '')
-        .replace(/\/.*$/, '');
-
-type MailmarketingSession = { email: string; isAdmin: boolean; allowedDomains: Set<string> }
-
-// Nunca confiar em domain/ownerEmail vindos do cliente — cada conta (admin,
-// revendedor, ou "manager"/conta profissional) só pode ver e alterar os seus
-// próprios contactos e campanhas. Resolve sempre a sessão autenticada e os
-// domínios que ela realmente possui antes de tocar em qualquer dado.
-async function resolveSession(): Promise<MailmarketingSession | null> {
-    // requirePanelBootstrapAccess() é o único helper que também reconhece o
-    // papel "client" (contas do portal em /cliente, distintas de "manager" —
-    // conta profissional) — requireAdminOrReseller()/requireAdminResellerOrManager()
-    // rejeitam "client" com 403, o que bloquearia o Mailmarketing dessas contas.
-    const auth = await requirePanelBootstrapAccess()
-    if ('error' in auth) return null
-
-    const email = (auth.user.email || '').toLowerCase().trim()
-    if (!email) return null
-
-    if (auth.user.role === 'admin') {
-        return { email, isAdmin: true, allowedDomains: new Set() }
-    }
-
-    const sites = auth.user.role === 'reseller'
-        ? await listMirrorWebsites({ role: 'reseller', userId: auth.user.id })
-        : await listMirrorWebsitesForClientUser(auth.user.id, email) // 'manager' e 'client'
-
-    // Domínios do plano "Email Básico" (sem hospedagem real) só dão direito a
-    // Webmail — o plano não inclui Mail Marketing.
-    const allowedDomains = new Set(
-        (sites || [])
-            .filter((s: any) => !isEmailPlanPackage(s.package))
-            .map((s: any) => normalizeDomain(s.domain))
-            .filter(Boolean)
-    )
-    return { email, isAdmin: false, allowedDomains }
-}
-
-function domainAllowed(session: MailmarketingSession, domain: string): boolean {
-    if (session.isAdmin) return true
-    return session.allowedDomains.has(normalizeDomain(domain))
+async function resolveSession(): Promise<MailSession | null> {
+    const auth = await requireMailSession()
+    return 'error' in auth ? null : auth.session
 }
 
 export async function adminListarSubscritores(dominio?: string) {
