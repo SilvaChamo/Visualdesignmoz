@@ -121,6 +121,11 @@ export function lerUrl<T>(url: string, opcoes: { fundo?: boolean } = {}): Promis
 
 export const naMemoria = <T,>(url: string) => memoria.get(url) as T | undefined;
 
+/** Para leituras que não vêm de um endereço (ex.: acções do servidor): ficam na mesma memória */
+export const guardarNaMemoria = <T,>(chave: string, valor: T) => {
+  memoria.set(chave, valor);
+};
+
 /** O que já foi lido de `url`, atualizado sempre que alguém o volta a ler — sem pedir nada ao servidor (ex.: a
  *  descrição da barra de cima com o número de mensagens por ler, que a própria página já está a ler) */
 export function useNaMemoria<T>(url: string): T | undefined {

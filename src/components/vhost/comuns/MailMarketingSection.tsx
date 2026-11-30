@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { guardarNaMemoria, naMemoria } from '@/components/vhost/carga';
 import { createPortal } from 'react-dom';
 import { Plus, Trash2, RefreshCw, Send, Newspaper, File as FileIcon, LayoutTemplate, History as HistoryIcon, Pencil, BarChart3, Check, AlertTriangle, Mail, Upload } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -31,31 +32,6 @@ const RECIPIENT_GROUPS = [
   "Contactos"
 ];
 
-function MailMarketingContactsSkeleton() {
-  return (
-    <>
-      {[1, 2, 3, 4, 5].map((i) => (
-        <tr key={i} className="hover:bg-slate-50/50 dark:hover:bg-zinc-800/50 transition-colors animate-in fade-in duration-500">
-          <td className="px-5 py-2.5">
-            <div className="w-4 h-4 bg-slate-200 dark:bg-zinc-700 rounded animate-pulse" />
-          </td>
-          <td className="px-5 py-2.5">
-            <div className="h-4 w-40 bg-slate-300 dark:bg-zinc-600 rounded animate-pulse" />
-          </td>
-          <td className="px-5 py-2.5"><div className="h-4 w-28 bg-slate-200 dark:bg-zinc-700 rounded animate-pulse" /></td>
-          <td className="px-5 py-2.5"><div className="h-6 w-20 bg-slate-100 dark:bg-zinc-800 rounded-md animate-pulse" /></td>
-          <td className="px-5 py-2.5">
-            <div className="flex items-center justify-end gap-2">
-              <div className="w-7 h-7 bg-slate-100 dark:bg-zinc-800 rounded animate-pulse" />
-              <div className="w-7 h-7 bg-red-50 dark:bg-red-950/30 rounded animate-pulse" />
-            </div>
-          </td>
-        </tr>
-      ))}
-    </>
-  )
-}
-
 // Os separadores (Compor/Contactos/Histórico) ficam dentro de wrappers com
 // `relative z-10` para o efeito de mostrar/esconder — isso cria um stacking
 // context próprio, e um popup "fixed" lá dentro fica preso a competir com o
@@ -63,6 +39,15 @@ function MailMarketingContactsSkeleton() {
 // que seja o seu próprio z-index). Renderizar via portal directamente no
 // body escapa a esse contexto e garante que o fundo escuro cobre a página
 // toda, incluindo a barra lateral.
+// O que já foi lido fica na memória do painel: aparece logo ao abrir a página ou o separador e actualiza-se por
+// trás, sem blocos vazios (Silva, 01/12/2026).
+function useGuardado<T>(chave: string) {
+  const [lido, setLido] = useState<{ chave: string, valor: T } | null>(null);
+  const valor: T | null = (lido?.chave === chave ? lido.valor : naMemoria<T>(chave)) ?? null;
+  const gravar = (v: T) => { guardarNaMemoria(chave, v); setLido({ chave, valor: v }); };
+  return [valor, gravar] as const;
+}
+
 function ModalPortal({ children }: { children: React.ReactNode }) {
   if (typeof document === 'undefined') return null;
   return createPortal(<div data-vh-portal>{children}</div>, document.body);
@@ -180,7 +165,6 @@ export function MailMarketingSection({
   const activeTab = externalActiveTab || internalActiveTab;
   const setActiveTab = onTabChange || setInternalActiveTab;
 
-  const [listas, setListas] = useState<string[]>(["Contactos"]);
   const [searchTerm, setSearchTerm] = useState('');
 
   // Filtrar domínios reais
@@ -204,6 +188,9 @@ export function MailMarketingSection({
 
   const [selectedSite, setSelectedSite] = useState(getDefaultDomain());
   const [campaignToResend, setCampaignToResend] = useState<any>(null);
+  const [listasLidas, gravarListas] = useGuardado<string[]>(`mm:listas:${currentUserEmail || ''}|${selectedSite}`);
+  const listas = listasLidas ?? ["Contactos"];
+  const setListas: React.Dispatch<React.SetStateAction<string[]>> = (v) => gravarListas(typeof v === 'function' ? v(listas) : v);
 
   useEffect(() => {
     if (!selectedSite) {
@@ -232,7 +219,7 @@ export function MailMarketingSection({
           <MailMarketingComposer selectedSite={selectedSite} setSelectedSite={setSelectedSite} sites={pureSites} onGoToHistory={() => setActiveTab('camp')} currentUserEmail={currentUserEmail} listas={listas} setListas={setListas} campaignToResend={campaignToResend} setCampaignToResend={setCampaignToResend} isAdminAccount={isAdminAccount} />
         </div>
         <div className={`transition-all duration-300 ${activeTab === 'subs' ? 'block opacity-100 relative z-10' : 'hidden opacity-0 absolute inset-0 z-0 pointer-events-none'}`}>
-          <MailMarketingContacts selectedSite={selectedSite} setSelectedSite={setSelectedSite} sites={pureSites} listas={listas} setListas={setListas} searchTerm={searchTerm} setSearchTerm={setSearchTerm} isActive={activeTab === 'subs'} />
+          <MailMarketingContacts currentUserEmail={currentUserEmail} selectedSite={selectedSite} setSelectedSite={setSelectedSite} sites={pureSites} listas={listas} setListas={setListas} searchTerm={searchTerm} setSearchTerm={setSearchTerm} isActive={activeTab === 'subs'} />
         </div>
         <div className={`transition-all duration-300 ${activeTab === 'camp' ? 'block opacity-100 relative z-10' : 'hidden opacity-0 absolute inset-0 z-0 pointer-events-none'}`}>
           <MailMarketingCampaigns selectedSite={selectedSite} currentUserEmail={currentUserEmail} onResend={(camp: any) => { setCampaignToResend(camp); setActiveTab('comp'); }} isActive={activeTab === 'camp'} />
@@ -247,7 +234,7 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
   const [subject, setSubject] = useState("");
   const [content, setContent] = useState("");
   const [selectedPlans, setSelectedPlans] = useState<string[]>(["Contactos"]);
-  const [senderEmail, setSenderEmail] = useState(currentUserEmail || "");
+  const [senderEmail, setSenderEmail] = useState(() => naMemoria<string[]>(`mm:emails:${currentUserEmail || ''}|${selectedSite}`)?.[0] || currentUserEmail || "");
   const [attachments, setAttachments] = useState<string[]>([]);
   const [isSending, setIsSending] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
@@ -265,9 +252,10 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [showReputationInfo, setShowReputationInfo] = useState(false);
   
-  const [domainReputation, setDomainReputation] = useState<any>(null);
+  const [domainReputation, setDomainReputation] = useGuardado<any>(`mm:limite:${currentUserEmail || ''}|${selectedSite}`);
   const [loadingReputation, setLoadingReputation] = useState(false);
-  const [domainEmails, setDomainEmails] = useState<string[]>([]);
+  const [emailsLidos, setDomainEmails] = useGuardado<string[]>(`mm:emails:${currentUserEmail || ''}|${selectedSite}`);
+  const domainEmails = emailsLidos ?? [];
   const [loadingDomainEmails, setLoadingDomainEmails] = useState(false);
 
   const fetchReputation = async () => {
@@ -469,10 +457,10 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
                   <select
                     value={senderEmail}
                     onChange={(e) => setSenderEmail(e.target.value)}
-                    disabled={loadingDomainEmails || domainEmails.length === 0}
+                    disabled={domainEmails.length === 0}
                     className="h-full min-w-0 flex-1 px-1 text-xs font-bold text-slate-700 dark:text-zinc-300 bg-transparent border-none focus:outline-none focus:ring-0 sm:w-[220px]"
                   >
-                    {loadingDomainEmails ? (
+                    {loadingDomainEmails && !domainEmails.length ? (
                       <option value="">A carregar...</option>
                     ) : domainEmails.length === 0 ? (
                       <option value="">Nenhum email disponível</option>
@@ -657,9 +645,12 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
   );
 }
 
-function MailMarketingContacts({ selectedSite, setSelectedSite, sites, listas, setListas, searchTerm, setSearchTerm, isActive }: { selectedSite: string, setSelectedSite: (s: string) => void, sites: any[], listas: string[], setListas?: React.Dispatch<React.SetStateAction<string[]>>, searchTerm: string, setSearchTerm: (value: string) => void, isActive: boolean }) {
-  const [subscribers, setSubscribers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+function MailMarketingContacts({ currentUserEmail, selectedSite, setSelectedSite, sites, listas, setListas, searchTerm, setSearchTerm, isActive }: { currentUserEmail?: string, selectedSite: string, setSelectedSite: (s: string) => void, sites: any[], listas: string[], setListas?: React.Dispatch<React.SetStateAction<string[]>>, searchTerm: string, setSearchTerm: (value: string) => void, isActive: boolean }) {
+  const chave = `mm:contactos:${currentUserEmail || ''}|${selectedSite}`;
+  const [lidos, gravarSubs] = useGuardado<any[]>(chave);
+  const subscribers = lidos ?? [];
+  const setSubscribers = (muda: (prev: any[]) => any[]) => gravarSubs(muda(subscribers));
+  const [loading, setLoading] = useState(false); // só durante a importação de um CSV
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingSub, setEditingSub] = useState<any>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -748,21 +739,16 @@ function MailMarketingContacts({ selectedSite, setSelectedSite, sites, listas, s
 
   const fetchSubs = async () => {
     try {
-      setLoading(true);
-      const data = await listarSubscritores(selectedSite);
-      setSubscribers(data || []);
+      gravarSubs((await listarSubscritores(selectedSite)) || []);
     } catch (error) {
       console.error(error);
       toast.error("Erro ao carregar subscritores");
-    } finally {
-      setLoading(false);
     }
   };
 
   // searchTerm filtra localmente (filteredSubscribers) — não precisa de recarregar do servidor a cada tecla.
-  // Só busca quando esta aba está visível — evita carregar a lista toda em segundo plano
-  // enquanto o utilizador está noutra aba (Compor/Histórico).
-  useEffect(() => { if (isActive) fetchSubs(); }, [selectedSite, isActive]);
+  // Lê logo que a secção abre, para a lista aparecer assim que se clica; ao abrir o separador volta a ler.
+  useEffect(() => { if (isActive || !naMemoria(chave)) fetchSubs(); }, [selectedSite, isActive]);
 
   const filteredSubscribers = subscribers.filter(s =>
     (!searchTerm || s.email.toLowerCase().includes(searchTerm.toLowerCase())) &&
@@ -846,7 +832,7 @@ function MailMarketingContacts({ selectedSite, setSelectedSite, sites, listas, s
             <RefreshCw className="w-4 h-4" />
           </Button>
           <input type="file" accept=".csv" className="hidden" ref={fileInputRef} onChange={handleCsvUpload} />
-          <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} className="h-9 border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 rounded-md hidden sm:flex">
+          <Button variant="outline" size="sm" disabled={loading} onClick={() => fileInputRef.current?.click()} className="h-9 border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 rounded-md hidden sm:flex">
             <Upload className="w-4 h-4 mr-2" />
             Importar CSV
           </Button>
@@ -858,45 +844,47 @@ function MailMarketingContacts({ selectedSite, setSelectedSite, sites, listas, s
       </div>
 
       {/* Vercel Style Table */}
-      <div className="border border-gray-200 dark:border-zinc-800 rounded-md bg-white dark:bg-zinc-900 overflow-x-auto shadow-sm mm-contactos">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-gray-50/80 dark:bg-zinc-800/60 border-b border-gray-200 dark:border-zinc-800">
-            <tr>
-              <th className="px-5 py-2.5 w-8">
-                <Checkbox checked={allCurrentSelected} onCheckedChange={toggleSelectAll} aria-label="Seleccionar todos" />
-              </th>
-              <th className="px-5 py-2.5 font-medium text-gray-500 dark:text-zinc-400">Email</th>
-              <th className="px-5 py-2.5 font-medium text-gray-500 dark:text-zinc-400">Domínio</th>
-              <th className="px-5 py-2.5 font-medium text-gray-500 dark:text-zinc-400">Lista</th>
-              <th className="px-5 py-2.5 font-medium text-gray-500 dark:text-zinc-400 text-right">Acções</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100 dark:divide-zinc-800">
-            {loading ? <MailMarketingContactsSkeleton /> : currentItems.map(sub => (
-              <tr key={sub.id} className="hover:bg-gray-50/50 dark:hover:bg-zinc-800/40 transition-colors border-b border-gray-100 dark:border-zinc-800 last:border-0">
-                <td className="px-5 py-2.5">
-                  <Checkbox checked={selectedSubscriberIds.includes(sub.id)} onCheckedChange={() => toggleSelectOne(sub.id)} aria-label={`Seleccionar ${sub.email}`} />
-                </td>
-                <td className="px-5 py-2.5 font-medium text-gray-900 dark:text-white">{sub.email}</td>
-                <td className="px-5 py-2.5" data-label="Domínio"><span className="px-2.5 py-0.5 bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 rounded-full text-xs font-medium">{sub.metadata?.domain || '-'}</span></td>
-                <td className="px-5 py-2.5" data-label="Lista">
-                  <div className="flex flex-wrap gap-1">
-                    {getContactLists(sub).map(l => (
-                      <span key={l} className="px-2.5 py-0.5 bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 rounded-full text-xs font-medium">{l}</span>
-                    ))}
-                  </div>
-                </td>
-                <td className="px-5 py-2.5">
-                  <div className="flex justify-center gap-2">
-                  <button onClick={() => { setEditingSub(sub); setShowAddForm(true); }} className="p-1.5 text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white rounded-md transition-colors"><Pencil size={14} /></button>
-                  <button onClick={() => handleDelete(sub.id)} className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 text-gray-500 dark:text-zinc-400 hover:text-red-600 rounded-md transition-colors"><Trash2 size={14} /></button>
-                  </div>
-                </td>
+      {lidos && (
+        <div className="border border-gray-200 dark:border-zinc-800 rounded-md bg-white dark:bg-zinc-900 overflow-x-auto shadow-sm mm-contactos">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-gray-50/80 dark:bg-zinc-800/60 border-b border-gray-200 dark:border-zinc-800">
+              <tr>
+                <th className="px-5 py-2.5 w-8">
+                  <Checkbox checked={allCurrentSelected} onCheckedChange={toggleSelectAll} aria-label="Seleccionar todos" />
+                </th>
+                <th className="px-5 py-2.5 font-medium text-gray-500 dark:text-zinc-400">Email</th>
+                <th className="px-5 py-2.5 font-medium text-gray-500 dark:text-zinc-400">Domínio</th>
+                <th className="px-5 py-2.5 font-medium text-gray-500 dark:text-zinc-400">Lista</th>
+                <th className="px-5 py-2.5 font-medium text-gray-500 dark:text-zinc-400 text-right">Acções</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-gray-100 dark:divide-zinc-800">
+              {currentItems.map(sub => (
+                <tr key={sub.id} className="hover:bg-gray-50/50 dark:hover:bg-zinc-800/40 transition-colors border-b border-gray-100 dark:border-zinc-800 last:border-0">
+                  <td className="px-5 py-2.5">
+                    <Checkbox checked={selectedSubscriberIds.includes(sub.id)} onCheckedChange={() => toggleSelectOne(sub.id)} aria-label={`Seleccionar ${sub.email}`} />
+                  </td>
+                  <td className="px-5 py-2.5 font-medium text-gray-900 dark:text-white">{sub.email}</td>
+                  <td className="px-5 py-2.5" data-label="Domínio"><span className="px-2.5 py-0.5 bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 rounded-full text-xs font-medium">{sub.metadata?.domain || '-'}</span></td>
+                  <td className="px-5 py-2.5" data-label="Lista">
+                    <div className="flex flex-wrap gap-1">
+                      {getContactLists(sub).map(l => (
+                        <span key={l} className="px-2.5 py-0.5 bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 rounded-full text-xs font-medium">{l}</span>
+                      ))}
+                    </div>
+                  </td>
+                  <td className="px-5 py-2.5">
+                    <div className="flex justify-center gap-2">
+                    <button onClick={() => { setEditingSub(sub); setShowAddForm(true); }} className="p-1.5 text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white rounded-md transition-colors"><Pencil size={14} /></button>
+                    <button onClick={() => handleDelete(sub.id)} className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 text-gray-500 dark:text-zinc-400 hover:text-red-600 rounded-md transition-colors"><Trash2 size={14} /></button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <ContactFormModal
         open={showAddForm}
         onClose={() => { setShowAddForm(false); setEditingSub(null); }}
@@ -920,20 +908,14 @@ function MailMarketingContacts({ selectedSite, setSelectedSite, sites, listas, s
   );
 }
 
-// o histórico já lido fica guardado, para aparecer logo ao abrir o separador (Silva, 01/12/2026)
-const historicoLido = new Map<string, any[]>();
-
 function MailMarketingCampaigns({ selectedSite, currentUserEmail, onResend, isActive }: { selectedSite: string, currentUserEmail?: string, onResend?: (c: any) => void, isActive: boolean }) {
-  const chave = `${currentUserEmail || ''}|${selectedSite}`;
-  const [lido, setLido] = useState<{ chave: string, lista: any[] } | null>(null);
-  const campaigns: any[] | null = (lido?.chave === chave ? lido.lista : historicoLido.get(chave)) ?? null;
+  const chave = `mm:historico:${currentUserEmail || ''}|${selectedSite}`;
+  const [campaigns, setCampaigns] = useGuardado<any[]>(chave);
   const [searchTerm, setSearchTerm] = useState('');
 
   const fetchCampaigns = async () => {
     try {
-      const data = (await listarCampanhas(selectedSite, currentUserEmail)) || [];
-      historicoLido.set(chave, data);
-      setLido({ chave, lista: data });
+      setCampaigns((await listarCampanhas(selectedSite, currentUserEmail)) || []);
     } catch (error) {
       console.error(error);
       toast.error("Erro ao carregar campanhas");
@@ -942,7 +924,7 @@ function MailMarketingCampaigns({ selectedSite, currentUserEmail, onResend, isAc
 
   // Lê logo que a secção abre (mesmo com o separador escondido), para aparecer assim que se clica;
   // ao abrir o separador volta a ler sem apagar o que já está à vista.
-  useEffect(() => { if (isActive || !historicoLido.has(chave)) fetchCampaigns(); }, [selectedSite, isActive]);
+  useEffect(() => { if (isActive || !naMemoria(chave)) fetchCampaigns(); }, [selectedSite, isActive]);
 
   const filteredCampaigns = (campaigns || []).filter(c => !searchTerm || c.subject?.toLowerCase().includes(searchTerm.toLowerCase()));
 
