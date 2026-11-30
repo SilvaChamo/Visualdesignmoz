@@ -56,33 +56,6 @@ function MailMarketingContactsSkeleton() {
   )
 }
 
-function MailMarketingCampaignsSkeleton() {
-  return (
-    <div className="space-y-4">
-      {[1, 2, 3, 4].map((i) => (
-        <div key={i} className="flex items-center justify-between p-4 rounded-xl border border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 animate-in fade-in duration-500">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-slate-100 dark:bg-zinc-800 rounded-xl border border-slate-50 dark:border-zinc-800 animate-pulse" />
-            <div className="space-y-2">
-              <div className="h-4 bg-slate-300 dark:bg-zinc-600 rounded w-48 animate-pulse" />
-              <div className="h-3 bg-slate-200 dark:bg-zinc-700 rounded w-32 animate-pulse" />
-            </div>
-          </div>
-          <div className="flex items-center gap-8">
-            <div className="text-right space-y-2">
-              <div className="h-3 bg-slate-200 dark:bg-zinc-700 rounded w-16 animate-pulse ml-auto" />
-              <div className="h-4 bg-slate-300 dark:bg-zinc-600 rounded w-12 animate-pulse ml-auto" />
-            </div>
-            <div className="w-24 flex justify-end">
-              <div className="h-6 bg-slate-100 dark:bg-zinc-800 rounded-md w-16 animate-pulse" />
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
 // Os separadores (Compor/Contactos/Histórico) ficam dentro de wrappers com
 // `relative z-10` para o efeito de mostrar/esconder — isso cria um stacking
 // context próprio, e um popup "fixed" lá dentro fica preso a competir com o
@@ -947,29 +920,31 @@ function MailMarketingContacts({ selectedSite, setSelectedSite, sites, listas, s
   );
 }
 
+// o histórico já lido fica guardado, para aparecer logo ao abrir o separador (Silva, 01/12/2026)
+const historicoLido = new Map<string, any[]>();
+
 function MailMarketingCampaigns({ selectedSite, currentUserEmail, onResend, isActive }: { selectedSite: string, currentUserEmail?: string, onResend?: (c: any) => void, isActive: boolean }) {
-  const [campaigns, setCampaigns] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const chave = `${currentUserEmail || ''}|${selectedSite}`;
+  const [lido, setLido] = useState<{ chave: string, lista: any[] } | null>(null);
+  const campaigns: any[] | null = (lido?.chave === chave ? lido.lista : historicoLido.get(chave)) ?? null;
   const [searchTerm, setSearchTerm] = useState('');
 
   const fetchCampaigns = async () => {
     try {
-      setLoading(true);
-      const data = await listarCampanhas(selectedSite, currentUserEmail);
-      setCampaigns(data || []);
+      const data = (await listarCampanhas(selectedSite, currentUserEmail)) || [];
+      historicoLido.set(chave, data);
+      setLido({ chave, lista: data });
     } catch (error) {
       console.error(error);
       toast.error("Erro ao carregar campanhas");
-    } finally {
-      setLoading(false);
     }
   };
 
-  // Só busca quando esta aba está visível — evita carregar o histórico todo em
-  // segundo plano enquanto o utilizador está noutra aba.
-  useEffect(() => { if (isActive) fetchCampaigns(); }, [selectedSite, isActive]);
+  // Lê logo que a secção abre (mesmo com o separador escondido), para aparecer assim que se clica;
+  // ao abrir o separador volta a ler sem apagar o que já está à vista.
+  useEffect(() => { if (isActive || !historicoLido.has(chave)) fetchCampaigns(); }, [selectedSite, isActive]);
 
-  const filteredCampaigns = campaigns.filter(c => !searchTerm || c.subject?.toLowerCase().includes(searchTerm.toLowerCase()));
+  const filteredCampaigns = (campaigns || []).filter(c => !searchTerm || c.subject?.toLowerCase().includes(searchTerm.toLowerCase()));
 
   return (
     <div className="w-full flex flex-col gap-3 animate-in fade-in duration-500">
@@ -980,31 +955,33 @@ function MailMarketingCampaigns({ selectedSite, currentUserEmail, onResend, isAc
         </div>
         <div className="flex flex-col justify-center bg-white dark:bg-zinc-900 p-3 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm">
           <span className="text-[10px] font-black text-slate-400 dark:text-zinc-500 uppercase">Total Enviado</span>
-          <p className="text-xl font-black dark:text-white">{campaigns.reduce((a, b) => a + (b.successful_sends || 0), 0)}</p>
+          <p className="text-xl font-black dark:text-white">{campaigns ? campaigns.reduce((a, b) => a + (b.successful_sends || 0), 0) : '—'}</p>
         </div>
         <div className="flex flex-col justify-center bg-white dark:bg-zinc-900 p-3 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm">
           <span className="text-[10px] font-black text-slate-400 dark:text-zinc-500 uppercase">Campanhas</span>
-          <p className="text-xl font-black dark:text-white">{campaigns.length}</p>
+          <p className="text-xl font-black dark:text-white">{campaigns ? campaigns.length : '—'}</p>
         </div>
       </div>
-      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm overflow-hidden p-3">
-        <div className="flex flex-col gap-3">
-          {loading ? <MailMarketingCampaignsSkeleton /> : filteredCampaigns.map(camp => (
-            <div key={camp.id} className="flex flex-wrap items-center justify-between gap-3 p-3 border border-slate-100 dark:border-zinc-800 rounded-xl hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-              <div className="flex items-center gap-4 min-w-0">
-                <div className="w-10 h-10 shrink-0 bg-slate-100 dark:bg-zinc-800 rounded-lg flex items-center justify-center"><Mail className="w-5 h-5 text-slate-400" /></div>
-                <div className="min-w-0"><h4 className="font-bold break-words dark:text-white">{camp.subject}</h4><p className="text-[10px] text-slate-400 dark:text-zinc-500 uppercase font-black">{new Date(camp.created_at).toLocaleString()}</p></div>
+      {campaigns && (
+        <div className="bg-white dark:bg-zinc-900 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm overflow-hidden p-3">
+          <div className="flex flex-col gap-3">
+            {filteredCampaigns.map(camp => (
+              <div key={camp.id} className="flex flex-wrap items-center justify-between gap-3 p-3 border border-slate-100 dark:border-zinc-800 rounded-xl hover:bg-slate-50 dark:hover:bg-zinc-800/40">
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="w-10 h-10 shrink-0 bg-slate-100 dark:bg-zinc-800 rounded-lg flex items-center justify-center"><Mail className="w-5 h-5 text-slate-400" /></div>
+                  <div className="min-w-0"><h4 className="font-bold break-words dark:text-white">{camp.subject}</h4><p className="text-[10px] text-slate-400 dark:text-zinc-500 uppercase font-black">{new Date(camp.created_at).toLocaleString()}</p></div>
+                </div>
+                <div className="flex grow items-center justify-end gap-4">
+                  <span className="whitespace-nowrap text-[10px] font-black uppercase tracking-wide text-slate-500">{camp.status === 'sent' ? 'Enviada' : camp.status === 'queued' || camp.status === 'waiting' ? 'Na fila' : camp.status === 'processing' || camp.status === 'sending' ? 'A enviar' : camp.status === 'partial_failed' ? 'Parcial' : camp.status === 'failed' ? 'Falhou' : camp.status || '—'}</span>
+                  <div className="text-right"><p className="text-sm font-black dark:text-white">{`${camp.successful_sends || 0}/${camp.total_recipients || camp.recipient_count || 0}`}</p>{camp.target_audiences?.stats?.bounced > 0 && <p className="text-[10px] text-red-500 font-medium">{`${camp.target_audiences.stats.bounced} devolvidos`}</p>}</div>
+                  <button onClick={() => onResend && onResend(camp)} className="p-2 hover:bg-orange-50 dark:hover:bg-orange-950/30 text-slate-400 hover:text-orange-600 rounded-lg"><RefreshCw size={14} /></button>
+                  <button onClick={async () => { if (confirm("Remover campanha?")) { await removerCampanha(camp.id, currentUserEmail || ''); fetchCampaigns(); } }} className="p-2 hover:bg-red-50 dark:hover:bg-red-950/30 text-slate-400 hover:text-red-600 rounded-lg"><Trash2 size={14} /></button>
+                </div>
               </div>
-              <div className="flex grow items-center justify-end gap-4">
-                <span className="whitespace-nowrap text-[10px] font-black uppercase tracking-wide text-slate-500">{camp.status === 'sent' ? 'Enviada' : camp.status === 'queued' || camp.status === 'waiting' ? 'Na fila' : camp.status === 'processing' || camp.status === 'sending' ? 'A enviar' : camp.status === 'partial_failed' ? 'Parcial' : camp.status === 'failed' ? 'Falhou' : camp.status || '—'}</span>
-                <div className="text-right"><p className="text-sm font-black dark:text-white">{`${camp.successful_sends || 0}/${camp.total_recipients || camp.recipient_count || 0}`}</p>{camp.target_audiences?.stats?.bounced > 0 && <p className="text-[10px] text-red-500 font-medium">{`${camp.target_audiences.stats.bounced} devolvidos`}</p>}</div>
-                <button onClick={() => onResend && onResend(camp)} className="p-2 hover:bg-orange-50 dark:hover:bg-orange-950/30 text-slate-400 hover:text-orange-600 rounded-lg"><RefreshCw size={14} /></button>
-                <button onClick={async () => { if (confirm("Remover campanha?")) { await removerCampanha(camp.id, currentUserEmail || ''); fetchCampaigns(); } }} className="p-2 hover:bg-red-50 dark:hover:bg-red-950/30 text-slate-400 hover:text-red-600 rounded-lg"><Trash2 size={14} /></button>
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
