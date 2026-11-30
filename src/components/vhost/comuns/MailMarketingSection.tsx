@@ -885,7 +885,7 @@ function MailMarketingContacts({ selectedSite, setSelectedSite, sites, listas, s
       </div>
 
       {/* Vercel Style Table */}
-      <div className="border border-gray-200 dark:border-zinc-800 rounded-md bg-white dark:bg-zinc-900 overflow-hidden shadow-sm">
+      <div className="border border-gray-200 dark:border-zinc-800 rounded-md bg-white dark:bg-zinc-900 overflow-x-auto shadow-sm">
         <table className="w-full text-left text-sm">
           <thead className="bg-gray-50/80 dark:bg-zinc-800/60 border-b border-gray-200 dark:border-zinc-800">
             <tr>

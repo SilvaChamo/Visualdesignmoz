@@ -9848,62 +9848,13 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
    background-color: var(--soft) !important
 }
 
-@media(max-width:768px) {
-   .vh .vh-mailmarketing tbody>tr:not(#x) {
-      padding-top: calc(7px * var(--z, 1));
-      padding-bottom: calc(7px * var(--z, 1));
-      row-gap: calc(3px * var(--z, 1))
-   }
+/* lista de contactos: no telemóvel fica como no computador e desliza na horizontal (Silva, 01/12/2026) */
+.vh .vh-mailmarketing table :is(th, td):not(#x) {
+   white-space: nowrap
 }
 
-/* no telemóvel, a lista de contactos em blocos (regra do painel): a caixa e o e-mail em cima, o resto por baixo com o nome
-   da coluna e os botões no fundo do bloco, lado a lado */
-@media(max-width:768px) {
-
-   .vh .vh-mailmarketing table,
-   .vh .vh-mailmarketing tbody {
-      display: block;
-      width: 100%
-   }
-
-   .vh .vh-mailmarketing thead {
-      display: none
-   }
-
-   .vh .vh-mailmarketing tbody>tr {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      column-gap: calc(10px * var(--z, 1));
-      row-gap: calc(6px * var(--z, 1));
-      padding: calc(12px * var(--z, 1));
-      border-bottom: 1px solid var(--line)
-   }
-
-   .vh .vh-mailmarketing tbody>tr>td {
-      display: block;
-      padding: 0 !important;
-      text-align: left !important;
-      min-width: 0;
-      overflow-wrap: anywhere
-   }
-
-   .vh .vh-mailmarketing tbody>tr>td:nth-child(n+3) {
-      grid-column: 1/-1
-   }
-
-   .vh .vh-mailmarketing tbody>tr>td[data-label]::before {
-      content: attr(data-label);
-      display: block;
-      font-size: calc(11.5px * var(--fs, 1));
-      color: var(--muted);
-      margin-bottom: calc(3px * var(--z, 1))
-   }
-
-   .vh .vh-mailmarketing tbody>tr>td:last-child {
-      display: flex;
-      justify-content: flex-start;
-      gap: calc(8px * var(--z, 1))
-   }
+.vh .vh-mailmarketing table td .flex-wrap {
+   flex-wrap: nowrap
 }
 
 /* dentro do painel nunca esqueletos (regra do Silva, 13/10/2026): os blocos a pulsar do Mailmarketing não se mostram */
