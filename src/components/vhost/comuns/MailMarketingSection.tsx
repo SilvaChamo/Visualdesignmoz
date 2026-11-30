@@ -905,17 +905,19 @@ function MailMarketingContacts({ selectedSite, setSelectedSite, sites, listas, s
                   <Checkbox checked={selectedSubscriberIds.includes(sub.id)} onCheckedChange={() => toggleSelectOne(sub.id)} aria-label={`Seleccionar ${sub.email}`} />
                 </td>
                 <td className="px-5 py-2.5 font-medium text-gray-900 dark:text-white">{sub.email}</td>
-                <td className="px-5 py-2.5" data-label="Domínio"><span className="px-2.5 py-1 bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 rounded-full text-xs font-medium">{sub.metadata?.domain || '-'}</span></td>
+                <td className="px-5 py-2.5" data-label="Domínio"><span className="px-2.5 py-0.5 bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 rounded-full text-xs font-medium">{sub.metadata?.domain || '-'}</span></td>
                 <td className="px-5 py-2.5" data-label="Lista">
                   <div className="flex flex-wrap gap-1">
                     {getContactLists(sub).map(l => (
-                      <span key={l} className="px-2.5 py-1 bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 rounded-full text-xs font-medium">{l}</span>
+                      <span key={l} className="px-2.5 py-0.5 bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 rounded-full text-xs font-medium">{l}</span>
                     ))}
                   </div>
                 </td>
-                <td className="px-5 py-2.5 text-right flex justify-end gap-2">
-                  <button onClick={() => { setEditingSub(sub); setShowAddForm(true); }} className="p-2 hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white rounded-md transition-colors"><Pencil size={14} /></button>
-                  <button onClick={() => handleDelete(sub.id)} className="p-2 hover:bg-red-50 dark:hover:bg-red-950/30 text-gray-500 dark:text-zinc-400 hover:text-red-600 rounded-md transition-colors"><Trash2 size={14} /></button>
+                <td className="px-5 py-2.5">
+                  <div className="flex justify-end gap-2">
+                  <button onClick={() => { setEditingSub(sub); setShowAddForm(true); }} className="p-1.5 hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white rounded-md transition-colors"><Pencil size={14} /></button>
+                  <button onClick={() => handleDelete(sub.id)} className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 text-gray-500 dark:text-zinc-400 hover:text-red-600 rounded-md transition-colors"><Trash2 size={14} /></button>
+                  </div>
                 </td>
               </tr>
             ))}
