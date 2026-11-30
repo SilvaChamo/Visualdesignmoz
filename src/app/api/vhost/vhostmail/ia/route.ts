@@ -79,11 +79,12 @@ export async function POST(req: NextRequest) {
       const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-api-key': chave as string, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: MODELO_CLAUDE, max_tokens: 6000, system: sistema, messages: [{ role: 'user', content: utilizador }] }),
+        body: JSON.stringify({ model: MODELO_CLAUDE, max_tokens: 8000, thinking: { type: 'disabled' }, system: sistema, messages: [{ role: 'user', content: utilizador }] }),
         signal: AbortSignal.timeout(45_000),
       });
-      const j = (await r.json().catch(() => ({}))) as { content?: { type: string; text?: string }[] };
-      if (!r.ok) return NextResponse.json({ erro: 'A IA não respondeu. Tente de novo.' }, { status: 502 });
+      const j = (await r.json().catch(() => ({}))) as { stop_reason?: string; content?: { type: string; text?: string }[] };
+      // uma resposta cortada não pode substituir o texto de quem escreve
+      if (!r.ok || j.stop_reason !== 'end_turn') return NextResponse.json({ erro: 'A IA não respondeu. Tente de novo.' }, { status: 502 });
       texto = (j.content || []).filter((c) => c.type === 'text').map((c) => c.text || '').join('').trim();
     }
     const m = texto.match(/LINGUA:\s*(pt|en|outra)\s*\n+([\s\S]+)$/i);
