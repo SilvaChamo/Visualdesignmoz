@@ -975,10 +975,14 @@ body.vm-off #banner button{display:none}
 .it{border-radius:0}
 /* «Resumo com IA» e «Traduzir» por baixo do título: ao lado apertavam-no em várias linhas */
 @media (min-width:901px){
-  .rtitle{flex-wrap:wrap;gap:6px 16px}
+  .rtitle{flex-wrap:wrap;gap:2px 6px;padding:12px 2px 8px}
   .rtitle h1{flex:0 0 100%;overflow-wrap:anywhere}
-  .rtitle h1+.ai{margin-left:-8px}
+  .rtitle .ai{padding:3px 6px;font-size:13px}
+  .rtitle h1+.ai{margin-left:-6px}
 }
+/* os dois botões com ícone e letra do tamanho do resto (Silva, 30/11/2026) */
+.rtitle .ai{gap:5px}
+.rtitle .ai svg{width:14px;height:14px}
 /* ecrãs abaixo de 13 polegadas: a letra dos e-mails desce com o tamanho do aparelho (computador pequeno, tablet, telemóvel) */
 @media (max-width:1499px){
   .it .from{font-size:14px}
