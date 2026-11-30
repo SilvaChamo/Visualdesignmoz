@@ -219,8 +219,6 @@ export const INTEGRACAO_JS = String.raw`
   /* letra da conta */
   var av=document.querySelector('.uav');if(av&&ME)av.textContent=ME.charAt(0).toUpperCase();
   if(av)av.setAttribute('data-tip','Conta');
-  /* o seletor de aplicações fica depois do nome VhostMail (Silva, 30/11/2026) */
-  var cab=document.querySelector('#side .shead'),sel=cab&&cab.querySelector('.appsw');if(sel)cab.appendChild(sel);
   /* barra lateral compacta (como a do Entrecampos): ao passar o rato num ícone, o nome sai à direita, colado à barra.
      Fica por cima de tudo (position:fixed) porque a lista da barra tem scroll e cortaria uma dica normal. */
   (function(){
