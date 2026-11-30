@@ -96,6 +96,27 @@ export function parseMailLog(text: string) {
   return { accepted, failed };
 }
 
+/** Devolução que chega mais tarde à caixa de quem enviou (relatório de entrega, RFC 3464). Só conta a falha definitiva de
+ * uma mensagem da fila: o identificador `vdq.<linha>` é aleatório e só quem a recebeu o conhece. */
+export function parseDsn(message: string): { rowId: string; email: string; reason: string }[] {
+  const text = message.replace(/\r\n/g, '\n');
+  const head = text.split('\n\n', 1)[0].replace(/\n[ \t]+/g, ' ');
+  if (!/^content-type:\s*multipart\/report\b.*report-type="?delivery-status/im.test(head)) return [];
+  const rowId = /^message-id:\s*<vdq\.([0-9a-f-]{36})@/im.exec(text)?.[1];
+  if (!rowId) return [];
+  const out: { rowId: string; email: string; reason: string }[] = [];
+  // os campos de cada destinatário formam um bloco separado por uma linha em branco
+  for (const block of text.split(/\n[ \t]*\n/)) {
+    const fields = block.replace(/\n[ \t]+/g, ' ');
+    const field = (name: string) => new RegExp(`^${name}:\\s*(.*)$`, 'im').exec(fields)?.[1].trim() || '';
+    const email = field('Final-Recipient').split(';').pop()!.trim().replace(/^<|>$/g, '').toLowerCase();
+    const status = field('Status');
+    if (!email || !/^failed\b/i.test(field('Action')) || !status.startsWith('5')) continue;
+    out.push({ rowId, email, reason: `${status} ${field('Diagnostic-Code')}`.trim() });
+  }
+  return out;
+}
+
 // ---------- anulação da subscrição ----------
 
 export const unsubscribeUrl = (origin: string, rowId: string) => `${origin.replace(/\/$/, '')}/api/anular-subscricao?id=${rowId}`;

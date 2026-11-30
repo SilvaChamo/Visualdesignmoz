@@ -6,6 +6,7 @@ import nodemailer from 'nodemailer';
 import {
   allowance, campaignStatus, cleanRecipients, dailyLimit, DKIM_HEADERS, HOURLY_LIMIT, isDeadAddress, parseMailLog, PostponeError,
   processQueue, RETRY_MINUTES, routeFor, senderDnsProblem, spfAllows, unsubscribeHeaders, unsubscribeUrl, withUnsubscribeFooter,
+  parseDsn,
 } from './fila-de-envio.ts';
 import { semMailmarketing } from './email-plans.ts';
 
@@ -233,3 +234,32 @@ test('só os planos com Mail Marketing passam (nomes reais dos pacotes)', () => 
   for (const p of ['Email-Basico', 'VHost-Basico', 'Pro-Basico', 'oeconomico__VHost-Basico', 'VD-Email-Premium', 'Email Enterprise']) assert.equal(semMailmarketing(p), true, p);
   for (const p of ['VHost-Pro', 'VHost-Premium', 'default']) assert.equal(semMailmarketing(p), false, p);
 });
+
+const row = '0b1f6a52-9c1e-4f3a-8d2b-7a6c5e4d3f21';
+const dsn = (recipient, { action = 'failed', status = '5.1.1', diagnostic = '550-5.1.1 The email account that you tried to reach does not exist.', id = row } = {}) => [
+  'From: Mail Delivery Subsystem <mailer-daemon@googlemail.com>',
+  'Content-Type: multipart/report; report-type=delivery-status;',
+  ' boundary="x"',
+  'Message-ID: <relatorio@mx.google.com>',
+  '', '--x', 'Content-Type: text/plain', '', 'Address not found', '',
+  '--x', 'Content-Type: message/delivery-status', '',
+  'Reporting-MTA: dns; googlemail.com', '',
+  `Final-Recipient: rfc822; ${recipient}`, `Action: ${action}`, `Status: ${status}`, 'Diagnostic-Code: smtp;', ` ${diagnostic}`, '',
+  '--x', 'Content-Type: message/rfc822', '', `Message-ID:`, ` <vdq.${id}@exemplo.test>`, 'Subject: Ola', '', '--x--', '',
+].join('\r\n');
+
+test('devolução tardia: lê o destinatário, o motivo e a linha da fila', () => {
+  const [found] = parseDsn(dsn('Nao.Existe@Gmail.com'));
+  assert.equal(found.rowId, row);
+  assert.equal(found.email, 'nao.existe@gmail.com');
+  assert.equal(isDeadAddress(found.reason), true);
+  const [policy] = parseDsn(dsn('a@outlook.test', { status: '5.7.1', diagnostic: '550 5.7.1 blocked using block list (S3150)' }));
+  assert.equal(isDeadAddress(policy.reason), false);
+});
+
+test('devolução tardia: avisos de atraso, mensagens normais e as que não são da fila não contam', () => {
+  assert.deepEqual(parseDsn(dsn('a@gmail.com', { action: 'delayed', status: '4.4.1' })), []);
+  assert.deepEqual(parseDsn(dsn('a@gmail.com', { id: 'outra-coisa' })), []);
+  assert.deepEqual(parseDsn(dsn('a@gmail.com').replace(/^Content-Type: multipart\/report.*\r\n.*\r\n/m, 'Content-Type: text/plain\r\n')), []);
+});
+

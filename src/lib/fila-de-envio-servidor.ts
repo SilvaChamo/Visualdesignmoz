@@ -2,14 +2,15 @@
 import { spawn } from 'node:child_process';
 import { createPublicKey } from 'node:crypto';
 import { Resolver } from 'node:dns/promises';
-import { closeSync, existsSync, fstatSync, openSync, readFileSync, readlinkSync, readSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, statSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 import nodemailer from 'nodemailer';
 import { isBrevoApiConfigured, listBrevoEvents, sendBrevoTransactionalEmail } from '@/lib/brevo-mail';
 import { cacheService } from '@/lib/cache-service';
 import {
-  allowance, campaignStatus, dailyLimit, DKIM_HEADERS, HOURLY_LIMIT, isDeadAddress, isEmail, parseMailLog, PostponeError,
-  processQueue, RELAY_DAILY_DEFAULT, routeFor, senderDnsProblem, unsubscribeHeaders, unsubscribeUrl, withUnsubscribeFooter,
+  allowance, campaignStatus, dailyLimit, DKIM_HEADERS, HOURLY_LIMIT, isDeadAddress, isEmail, parseDsn,
+  parseMailLog, PostponeError, processQueue, RELAY_DAILY_DEFAULT, routeFor, senderDnsProblem, unsubscribeHeaders,
+  unsubscribeUrl, withUnsubscribeFooter,
   type Counts, type Dns, type QueueRow, type QueueStore,
 } from '@/lib/fila-de-envio';
 
@@ -58,6 +59,31 @@ const dns: Dns = {
   mx: (n) => resolver.resolveMx(n).then((r) => r.map((m) => m.exchange)).catch(none),
 };
 
+/** A conta do servidor a que pertence o e-mail de um domínio. */
+function ownerOf(domain: string): string {
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) return '';
+  try {
+    return /^\/home\/([a-z0-9_.-]+)\/conf\/mail\//i.exec(readlinkSync(`${DOMAINS_DIR}/${domain}`))?.[1] || '';
+  } catch {
+    return '';
+  }
+}
+
+/** O remetente tem caixa (ou reencaminhamento) neste servidor? Sem isso as devoluções perdem-se. */
+function hasMailbox(address: string): boolean {
+  const [local, domain] = address.split('@');
+  return ['passwd', 'aliases'].some((file) => {
+    try {
+      return readFileSync(`${DOMAINS_DIR}/${domain}/${file}`, 'utf8').split('\n').some((line) => {
+        const name = line.split(':')[0].trim().toLowerCase();
+        return name === local || name === address;
+      });
+    } catch {
+      return false;
+    }
+  });
+}
+
 type SenderDomain = { problem: string } | { problem: null; owner: string; selector: string; privateKey: string };
 const domainCache = new Map<string, { until: number; value: SenderDomain }>();
 
@@ -68,7 +94,7 @@ async function readSenderDomain(domain: string): Promise<SenderDomain> {
     return { problem: `O e-mail de ${domain} não está neste servidor.` };
   }
   // a mensagem entrega-se com a conta dona do domínio, para passar pelo travão do servidor (o root está isento)
-  const owner = /^\/home\/([a-z0-9_.-]+)\/conf\/mail\//i.exec(readlinkSync(dir))?.[1];
+  const owner = ownerOf(domain);
   if (!owner || owner === 'root') return { problem: `Não foi possível saber a que conta pertence ${domain}.` };
   const privateKey = readFileSync(`${dir}/dkim.pem`, 'utf8');
   const publicKey = createPublicKey(privateKey).export({ type: 'spki', format: 'der' }).toString('base64');
@@ -260,11 +286,54 @@ async function readServerBounces(touched: Set<string>) {
     const { data: rows } = check(await db.from('email_queue').select('id, campaign_id, email, domain, ref').eq('route', 'server').eq('status', 'sent').in('ref', group));
     for (const row of rows || []) {
       const failure = failed.find((f) => f.ref === row.ref && f.email === row.email);
-      if (!failure) continue;
-      const dead = isDeadAddress(failure.reason);
-      if (dead) await suppress(row.email, '*', 'bounced');
-      await setRow(row.id, { status: dead ? 'bounced' : 'failed', error: failure.reason.slice(0, 500) });
-      if (row.campaign_id) touched.add(row.campaign_id);
+      if (failure) await recordBounce(row, failure.reason, touched);
+    }
+  }
+}
+
+/** Uma falha confirmada: o endereço que não existe sai das listas. */
+async function recordBounce(row: { id: string; email: string; campaign_id: string | null }, reason: string, touched: Set<string>) {
+  const dead = isDeadAddress(reason);
+  if (dead) await suppress(row.email, '*', 'bounced');
+  await setRow(row.id, { status: dead ? 'bounced' : 'failed', error: reason.slice(0, 500) });
+  if (row.campaign_id) touched.add(row.campaign_id);
+}
+
+let lastMailboxRead = 0;
+const readReports = new Set<string>(); // relatórios já tratados desde que o site arrancou
+
+/** Devoluções que chegam mais tarde: ficam na caixa do remetente. Só se lê, nada se move nem se apaga. */
+async function readMailboxBounces(touched: Set<string>) {
+  if (Date.now() - lastMailboxRead < 10 * 60_000) return;
+  lastMailboxRead = Date.now();
+  const since = Date.now() - 7 * 86_400_000;
+  const { data: campaigns } = check(await db.from('email_campaigns').select('target_audiences')
+    .gt('updated_at', new Date(since - 7 * 86_400_000).toISOString()).order('updated_at', { ascending: false }).limit(500));
+  const senders = new Set((campaigns || []).map((c) => String((c.target_audiences as { senderEmail?: string } | null)?.senderEmail || '')));
+  for (const sender of senders) {
+    const [local, domain] = sender.split('@');
+    const owner = ownerOf(domain || '');
+    if (!owner || !/^[a-z0-9_+-]+(\.[a-z0-9_+-]+)*$/.test(local)) continue;
+    const box = `/home/${owner}/mail/${domain}/${local}`;
+    if (!existsSync(box)) continue;
+    const folders = ['', ...readdirSync(box).filter((f) => /^\.(junk|spam)$/i.test(f))];
+    for (const dir of folders.flatMap((f) => ['new', 'cur'].map((s) => `${box}/${f ? `${f}/` : ''}${s}`))) {
+      if (!existsSync(dir)) continue;
+      for (const name of readdirSync(dir)) {
+        const key = `${sender}/${name.split(':')[0]}`;
+        if (readReports.has(key)) continue;
+        try {
+          const info = statSync(`${dir}/${name}`);
+          if (!info.isFile() || info.mtimeMs < since || info.size > 500_000) continue;
+          for (const report of parseDsn(readFileSync(`${dir}/${name}`, 'utf8'))) {
+            const { data: row } = check(await db.from('email_queue').select('id, campaign_id, email, domain, status').eq('id', report.rowId).eq('route', 'server').maybeSingle());
+            if (row && row.status === 'sent' && row.domain === domain && row.email === report.email) await recordBounce(row, report.reason, touched);
+          }
+          readReports.add(key);
+        } catch (e) {
+          console.error('[fila] relatório de entrega:', e instanceof Error ? e.message : e);
+        }
+      }
     }
   }
 }
@@ -306,6 +375,7 @@ export async function runQueue() {
       .eq('status', 'sending').lt('sent_at', new Date(Date.now() - 15 * 60_000).toISOString()).select('campaign_id'));
     for (const s of stuck || []) if (s.campaign_id) touched.add(s.campaign_id);
     await readServerBounces(touched).catch((e) => console.error('[fila] devoluções do servidor:', e.message));
+    await readMailboxBounces(touched).catch((e) => console.error('[fila] devoluções nas caixas:', e.message));
     await readRelayBounces(touched).catch((e) => console.error('[fila] devoluções do serviço externo:', e.message));
 
     const cache = new Map<string, Campaign>();
@@ -337,6 +407,9 @@ export async function enqueueCampaign(input: {
   const domain = input.senderEmail.split('@')[1];
   const sender = await checkSenderDomain(domain);
   if (sender.problem !== null) throw new EnqueueError(sender.problem);
+  if (!hasMailbox(input.senderEmail)) {
+    throw new EnqueueError(`O remetente ${input.senderEmail} não tem caixa de correio neste servidor, por isso as devoluções perdiam-se. Escolha outro.`);
+  }
   const blocked = await suppressedEmails(domain);
   const list = input.recipients.filter((email) => !blocked.has(email));
   if (!list.length) throw new EnqueueError('Nenhum destinatário pode receber: todos anularam a subscrição ou foram devolvidos.');
