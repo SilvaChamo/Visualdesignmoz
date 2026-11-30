@@ -550,6 +550,10 @@ body:not(.vm-bn-on) #drawer{top:40px}
 .whatsnew .vm-lks{display:flex;justify-content:space-between;gap:14px}
 /* no telemóvel o domínio passa para a linha de baixo, para se ler inteiro */
 @media (max-width:520px){.vm-end{flex-wrap:wrap}.vm-end select{flex-basis:100%}}
+/* no telemóvel «Fazer upgrade» e «Escolher» não saem do ecrã (Silva, 30/11/2026): os planos ficam um por linha e, nas definições, o
+   botão passa para baixo, com o texto numa só linha */
+@media (max-width:640px){.plans .pg{grid-template-columns:1fr}}
+@media (max-width:520px){.cardrow:has(.btn.u),.ro:has(.btn.u),.sigbox .hdr,.ghd{flex-wrap:wrap}.cardrow:has(.btn.u) .tx{flex:1 1 150px;min-width:0}.pop:has(.btn.u){left:8px!important;max-width:calc(100vw - 16px)}}
 @keyframes vmbn{from{height:0;opacity:0}to{height:40px;opacity:1}}
 #app{transition:height .35s ease}
 `;
