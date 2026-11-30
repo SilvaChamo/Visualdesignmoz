@@ -1,6 +1,6 @@
-export const GENERAL_INACTIVITY_MS = 30 * 60 * 1000
-/** Painel: só deslogar após 30 min sem actividade real */
-export const PANEL_INACTIVITY_MS = 30 * 60 * 1000
+export const GENERAL_INACTIVITY_MS = 45 * 60 * 1000
+/** Painel: só deslogar após 45 min sem actividade real (Silva, 30/11/2026; antes eram 30) */
+export const PANEL_INACTIVITY_MS = 45 * 60 * 1000
 
 export const LAST_ACTIVITY_STORAGE_KEY = 'vd_panel_last_activity_at'
 
@@ -27,7 +27,7 @@ export function getIdleMs(): number {
   return Date.now() - Number(raw)
 }
 
-/** Terminar a sessão por inactividade (site e painel: 30 min, pedido do Silva a 26/10/2026). Esteve desligado desde 13/10/2026 enquanto se
+/** Terminar a sessão por inactividade (site e painel; pedido do Silva a 26/10/2026). Esteve desligado desde 13/10/2026 enquanto se
  *  corrigia o login; religado a 24/10/2026, a pedido do Silva. No painel volta à entrada do próprio painel (VisualHostApp). */
 export const SAIR_POR_INATIVIDADE_ATIVO = true
 
@@ -45,7 +45,7 @@ export function getInactivityConfig(pathname: string) {
   const isPanel = isPanelRoute(pathname)
   return {
     limitMs: isPanel ? PANEL_INACTIVITY_MS : GENERAL_INACTIVITY_MS,
-    minutes: isPanel ? 30 : 30,
+    minutes: (isPanel ? PANEL_INACTIVITY_MS : GENERAL_INACTIVITY_MS) / 60_000,
     reason: isPanel ? 'panel_inactivity' : 'inactivity',
   } as const
 }

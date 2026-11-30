@@ -99,7 +99,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  // Inatividade: 30 min no painel; refresh de sessão Supabase para não expirar token à toa
+  // Inatividade: 45 min; refresh de sessão Supabase para não expirar token à toa
   useEffect(() => {
     if (!user) return
 
