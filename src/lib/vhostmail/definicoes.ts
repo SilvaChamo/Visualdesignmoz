@@ -127,13 +127,47 @@ export const DEFINICOES_JS = String.raw`
     };
   }
 
+  /* ---------- escolhas guardadas neste navegador (VM_PREF, lido em cliente.ts) ---------- */
+  var P=window.VM_PREF||(window.VM_PREF={});
+  function guardaPref(){try{localStorage.setItem('vm-pref',JSON.stringify(P))}catch(e){}}
+  function paginaGeral(corpo){
+    var sb=corpo.querySelectorAll('.sb');if(sb.length<5)return;
+    var todos=sb[2].querySelector('input'),h24=sb[3].querySelector('input'),ler=sb[4].querySelector('select');
+    todos.checked=!!P.todos;h24.checked=!P.h12;ler.selectedIndex=P.ler||0;
+    todos.onchange=function(){P.todos=todos.checked;guardaPref();renderSide()};
+    h24.onchange=function(){P.h12=!h24.checked;guardaPref();if(window.vmReler)window.vmReler()};
+    ler.onchange=function(){P.ler=ler.selectedIndex;guardaPref()};
+  }
+  /* «Ações de e-mail»: as que aparecem ao passar o rato numa mensagem, pela ordem escolhida («Guardar» guarda) */
+  var HA={archive:['arch','Arquivar'],'trash-2':['del','Excluir'],pin:['pin','Fixar'],'mail-open':['vmread','Marcar como lido'],'circle-alert':['vmspam','Spam']};
+  function ordenar(todas,guardadas){
+    var r=[];
+    (guardadas||[]).forEach(function(g){var a=todas.filter(function(x){return x[0]===g[0]})[0];if(a&&r.indexOf(a)<0){a[2]=g[1]?1:0;r.push(a)}});
+    return r.concat(todas.filter(function(x){return r.indexOf(x)<0}));
+  }
+  if(P.acoes)VS.actions=ordenar(VS.actions,P.acoes);
+  var _rl=renderList;
+  renderList=function(){
+    _rl();
+    document.querySelectorAll('#list .it .hact').forEach(function(h){
+      var m=get(+h.closest('.it').dataset.id);
+      h.innerHTML=VS.actions.filter(function(a){return a[2]&&HA[a[0]]}).map(function(a){var x=HA[a[0]];return '<button data-ha="'+x[0]+'" data-tip="'+(x[0]==='pin'&&m&&m.pin?'Desafixar':x[1])+'">'+ic(a[0])+'</button>'}).join('');
+    });
+  };
+
+  /* ---------- painel de leitura ---------- */
+  if(P.painel===false){S.pane=false;document.body.classList.add('nopane')}
+  /* as conversas ainda não se agrupam: o menu mostra o que acontece (uma a uma) */
+  S.group=false;
+
   /* ---------- cada ecrã das definições, depois de o maquete o desenhar ---------- */
   var vez=0;
   function melhora(k){
     var corpo=document.querySelector('#settings .sbody');if(!corpo)return;
     var n=++vez;
     function actual(){return n===vez&&corpo.isConnected}
-    if(k==='security'){
+    if(k==='general'){paginaGeral(corpo)}
+    else if(k==='security'){
       var s=corpo.querySelector('.cardrow .tx small');if(s)s.textContent=aberta();
     }else if(k==='account'){
       var p=corpo.querySelectorAll('.sb')[3];p=p&&p.querySelector('p');if(!p)return;
@@ -154,17 +188,23 @@ export const DEFINICOES_JS = String.raw`
   openSettings=function(k){_def(k);melhora(k||'account')};
   /* o que ainda não existe no servidor deixa de dizer que foi feito */
   var POR_FAZER='[data-act="2fa"],[data-act=sessions],[data-act=newrule],[data-act=impc],[data-act=reqaccess],[data-act=default],[data-act=grp-on]';
-  /* as conversas ainda não se agrupam: o menu mostra o que acontece (uma a uma) */
-  S.group=false;
   function para(e){e.stopImmediatePropagation();e.preventDefault()}
   window.addEventListener('click',function(e){
-    var t=e.target;if(!t||!t.closest)return;
+    var t=e.target,x;if(!t||!t.closest)return;
     if(t.closest('[data-act=chpass]')){para(e);mudarSenha();return}
-    if(t.closest(POR_FAZER)||(S.settings==='security'&&t.closest('#settings .toggle[data-tg]'))){para(e);toast('Ainda não disponível.')}
+    if(t.closest(POR_FAZER)||(S.settings==='security'&&t.closest('#settings .toggle[data-tg]'))){para(e);toast('Ainda não disponível.');return}
+    if(t.closest('[data-act=pane-on]')){P.painel=true;guardaPref()}
+    if(t.closest('[data-act=pane-off]')){P.painel=false;guardaPref()}
+    if(S.settings==='actions'&&t.closest('[data-act=saved]')){P.acoes=VS.actions.map(function(a){return [a[0],a[2]]});guardaPref();renderList()}
+    if((x=t.closest('[data-ha=vmread],[data-ha=vmspam]'))){
+      para(e);var id=+x.closest('.it').dataset.id;
+      if(x.dataset.ha==='vmspam')spam([id]);else if(window.vmMarcaLida){window.vmMarcaLida([id],true);renderAll()}
+    }
   },true);
   window.addEventListener('change',function(e){
     if(e.target&&e.target.matches&&e.target.matches('[data-csv]')){e.stopImmediatePropagation();e.target.value='';toast('Ainda não disponível.')}
   },true);
+  renderList();
 })();
 `;
 

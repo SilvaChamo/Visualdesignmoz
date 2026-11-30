@@ -18,6 +18,11 @@ export const CLIENTE_JS = String.raw`
   /* a caixa de exemplo do maquete sai: tudo o que se vê vem do servidor */
   M=[];S.sel=null;S.checked.clear();
 
+  /* as escolhas das definições, neste navegador (mudam-se em definicoes.ts) */
+  var PREF=window.VM_PREF={};
+  try{var gp=JSON.parse(localStorage.getItem('vm-pref')||'{}');for(var gk in gp)PREF[gk]=gp[gk]}catch(e){}
+  function relogio(d){var h=d.getHours(),m=dois(d.getMinutes());return PREF.h12?(h%12||12)+':'+m+(h<12?' AM':' PM'):dois(h)+':'+m}
+
   /* ---- rótulos: a lista e o que cada mensagem leva ficam guardados neste navegador, por caixa ---- */
   var ROT={},PIN={},CHR='vm-rot:'+END,ULT='';
   S.labels=[];
@@ -147,13 +152,13 @@ export const CLIENTE_JS = String.raw`
   function quando(ts){
     if(!ts)return '';
     var d=new Date(ts*1000),h=new Date();
-    if(d.toDateString()===h.toDateString())return 'hoje '+dois(d.getHours())+':'+dois(d.getMinutes());
+    if(d.toDateString()===h.toDateString())return 'hoje '+relogio(d);
     return MESES[d.getMonth()]+' '+d.getDate()+' '+d.getFullYear();
   }
   function longa(ts){
     if(!ts)return '';
     var d=new Date(ts*1000);
-    return MESES[d.getMonth()]+' '+d.getDate()+' '+d.getFullYear()+', '+dois(d.getHours())+':'+dois(d.getMinutes());
+    return MESES[d.getMonth()]+' '+d.getDate()+' '+d.getFullYear()+', '+relogio(d);
   }
   function attr(s){return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
   function primeiro(para){
@@ -252,7 +257,7 @@ export const CLIENTE_JS = String.raw`
     _rs();
     $$('#sfolders .fold[data-f]').forEach(function(el){
       var f=el.dataset.f,c=el.querySelector('.cnt');if(c)c.remove();
-      if(f==='inbox'||f==='spam'||f.indexOf('c:')===0){
+      if(f==='inbox'||f==='spam'||f.indexOf('c:')===0||PREF.todos){
         var n=novas(f);
         if(n>0){var s=document.createElement('span');s.className='cnt';s.textContent=n;var fm=el.querySelector('.fmore');el.insertBefore(s,fm||null)}
       }
@@ -284,11 +289,11 @@ export const CLIENTE_JS = String.raw`
     return h.replace(/<div class="mbody">[\s\S]*?<\/div>(?=\s*(?:<div class="mfiles">|<div class="mfoot">))/,function(){return '<div class="mbody vm-real">'+corpoHTML(m)+'</div>'});
   };
   /* «calada» = leitura de antemão: não marca como lida nem redesenha a lista. Devolve uma promessa (verdadeiro se leu) */
-  function abrirCorpo(m,calada){
+  function abrirCorpo(m,calada,porLer){
     if(m._cor||!m._u||m._pedido)return Promise.resolve(false);
     m._pedido=true;
     var pedida=m;
-    return api('ler',{pasta:m._p,uids:[m._u],naoLida:!!calada}).then(function(r){
+    return api('ler',{pasta:m._p,uids:[m._u],naoLida:!!(calada||porLer)}).then(function(r){
       /* a lista pode ter chegado de novo entretanto: o texto vai para a mensagem que lá está agora (ficava «A carregar…») */
       pedida._pedido=false;m=get(pedida.id)||pedida;
       m._cor=r;
@@ -313,13 +318,16 @@ export const CLIENTE_JS = String.raw`
   }
   var _om=openMail;
   openMail=function(id){
-    var m=get(id),nova=m&&m.unread;
+    var m=get(id),nova=m&&m.unread,espera=[0,500,2000,-1][PREF.ler||0]||0; /* quando se marca como lida */
     if(m&&m._u&&m.f==='drafts'){m._abrirRascunho=true;m.unread=false;abrirCorpo(m);S.sel=null;renderAll();return}
     _om(id);
     if(m&&m._u){
       m._erro='';
-      if(nova&&(m._cor||m._pedido))marcaLida([m.id],true); /* o texto veio (ou vem) sem marcar como lida */
-      abrirCorpo(m);
+      if(nova&&espera){ /* fica por ler até passar o tempo escolhido; «Manualmente» não marca */
+        m.unread=true;renderAll();
+        if(espera>0)setTimeout(function(){var x=get(id);if(x&&S.sel===id&&x.unread){marcaLida([id],true);renderAll()}},espera);
+      }else if(nova&&(m._cor||m._pedido))marcaLida([m.id],true); /* o texto veio (ou vem) sem marcar como lida */
+      abrirCorpo(m,false,!!(nova&&espera));
     }
   };
 
@@ -435,6 +443,9 @@ export const CLIENTE_JS = String.raw`
     ids.forEach(function(id){var m=get(id);if(m)m.unread=!lida});
     sinais(ids,lida?['Seen']:[],lida?[]:['Seen']);
   }
+  window.vmMarcaLida=marcaLida;
+  /* volta a escrever as datas depois de mudar o formato da hora */
+  window.vmReler=function(){M.forEach(function(m){if(m._q){m.date=quando(m._q);m._dl=longa(m._q)}});renderAll()};
   function marcaEstrela(ids,sim){
     ids.forEach(function(id){var m=get(id);if(m)m.star=sim});
     sinais(ids,sim?['Flagged']:[],sim?[]:['Flagged']);
@@ -670,7 +681,7 @@ export const CLIENTE_JS = String.raw`
   };
   /* enviar mais tarde: horas prontas ou data e hora à escolha; a mensagem fica em Programado e sai à hora marcada */
   function emDia(dias,h,mi){var d=new Date();d.setDate(d.getDate()+dias);d.setHours(h,mi,0,0);return d}
-  function fmtHora(d){return ['dom','seg','ter','qua','qui','sex','sáb'][d.getDay()]+' '+d.getDate()+' '+MESES[d.getMonth()]+' às '+dois(d.getHours())+':'+dois(d.getMinutes())}
+  function fmtHora(d){return ['dom','seg','ter','qua','qui','sex','sáb'][d.getDay()]+' '+d.getDate()+' '+MESES[d.getMonth()]+' às '+relogio(d)}
   function programa(ctx,d){doSend(ctx,{ts:Math.floor(d.getTime()/1000),txt:fmtHora(d)})}
   function escolherHora(ctx){
     var d=emDia(1,9,0),ymd=d.getFullYear()+'-'+dois(d.getMonth()+1)+'-'+dois(d.getDate());

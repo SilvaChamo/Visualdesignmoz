@@ -714,8 +714,8 @@ export const INGLES_JS = String.raw`
   /* o que a própria caixa escreve (datas, «Para: nome», textos de uma mensagem sem dados) traduz-se em toda a parte, também na lista */
   function estrito(t){
     if(FIXAS[t])return FIXAS[t];
-    var m=t.match(/^hoje (\d\d:\d\d)$/);if(m)return 'today '+m[1];
-    m=t.match(/^(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez) (\d{1,2}) (\d{4})(, \d\d:\d\d)?$/);
+    var m=t.match(/^hoje (\d{1,2}:\d\d(?: [AP]M)?)$/);if(m)return 'today '+m[1];
+    m=t.match(/^(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez) (\d{1,2}) (\d{4})(, \d{1,2}:\d\d(?: [AP]M)?)?$/);
     if(m)return MES[m[1]]+' '+m[2]+' '+m[3]+(m[4]||'');
     if(t.indexOf('Para: ')===0)return 'To: '+t.slice(6);
     return null;

@@ -5,6 +5,8 @@ import { DEFINICOES_JS } from './vhostmail/definicoes.ts';
 
 test('o código das definições é JavaScript válido', () => {
   assert.doesNotThrow(() => new Function(DEFINICOES_JS));
+  // um seletor com um valor sem aspas a começar por algarismo rebenta no navegador em cada clique
+  assert.doesNotMatch(DEFINICOES_JS, /\[data-[a-z-]+=\d/);
 });
 
 test('tirar um endereço de reencaminhamento nunca apaga a caixa', () => {
@@ -31,8 +33,9 @@ function pagina(respostas) {
     return { status, ok: status < 300, json: async () => j };
   };
   const janela = { VM_CFG: { conta: 'Geral@Exemplo.mz' }, addEventListener: (_, f) => ouvintes.push(f) };
-  new Function('window', 'fetch', 'modal', 'toast', 'esc', 'openSettings', DEFINICOES_JS)(janela, fetch, modal, (t) => avisos.push(t), (t) => t, () => {});
-  ouvintes[0]({ target: { closest: () => true }, stopImmediatePropagation() {}, preventDefault() {} });
+  const nada = () => {};
+  new Function('window', 'fetch', 'modal', 'toast', 'esc', 'openSettings', 'VS', 'S', 'renderList', 'document', DEFINICOES_JS)(janela, fetch, modal, (t) => avisos.push(t), (t) => t, nada, { actions: [] }, {}, nada, { querySelectorAll: () => [] });
+  ouvintes[0]({ target: { closest: (s) => s === '[data-act=chpass]' }, stopImmediatePropagation() {}, preventDefault() {} });
   const escrever = (a, b) => { campos['#vm-s1'].value = a; campos['#vm-s2'].value = b; campos['#vm-s1'].oninput(); };
   return { pedidos, avisos, campos, escrever, fechada: () => fechada, enviar: async () => { campos['[data-ok]'].click(); await new Promise((r) => setTimeout(r, 20)); } };
 }
@@ -54,4 +57,10 @@ test('alterar senha: sem a sessão do painel não diz que mudou', async () => {
   p.escrever('texto-de-teste', 'texto-de-teste'); await p.enviar();
   assert.deepEqual(p.avisos, ['Para mudar esta definição, abra o painel e inicie sessão.']);
   assert.ok(!p.fechada());
+});
+
+test('«Ações de e-mail»: a ordem guardada aplica-se e uma acção nova não se perde', () => {
+  const ordenar = new Function(DEFINICOES_JS.match(/function ordenar[\s\S]*?\n  }\n/)[0] + 'return ordenar')();
+  const todas = [['archive', 'Arquivar', 1], ['trash-2', 'Excluir', 1], ['pin', 'Pino', 1]];
+  assert.deepEqual(ordenar(todas, [['pin', 0], ['archive', 1], ['já não existe', 1]]).map((a) => [a[0], a[2]]), [['pin', 0], ['archive', 1], ['trash-2', 1]]);
 });
