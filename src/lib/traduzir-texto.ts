@@ -2,7 +2,6 @@
  * Tradução de texto para o botão «Traduzir» do VhostMail (rota /api/vhost/traduzir): Google Cloud Translation se
  * GOOGLE_TRANSLATE_API_KEY estiver definida e, sem chave, o MyMemory (gratuito, detecta a língua).
  */
-export const MAX_TOTAL = 8_000;
 const PEDACO = 450;
 
 /** Parte um texto em pedaços de até `max` caracteres, cortando em linhas e frases para não partir palavras */
