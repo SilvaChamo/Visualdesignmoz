@@ -970,7 +970,7 @@ function MailMarketingCampaigns({ selectedSite, currentUserEmail, onResend, isAc
   const filteredCampaigns = campaigns.filter(c => !searchTerm || c.subject?.toLowerCase().includes(searchTerm.toLowerCase()));
 
   return (
-    <div className="w-full space-y-6 animate-in fade-in duration-500">
+    <div className="w-full flex flex-col gap-5 animate-in fade-in duration-500">
       <div className="flex items-center justify-between gap-4 bg-white dark:bg-zinc-900 p-5 rounded-xl border border-slate-100 dark:border-zinc-800">
         <div className="flex items-center gap-4">
           <div className="w-12 h-12 bg-orange-50 dark:bg-orange-950/20 rounded-xl flex items-center justify-center"><BarChart3 className="w-5 h-5 text-orange-600" /></div>
@@ -987,16 +987,16 @@ function MailMarketingCampaigns({ selectedSite, currentUserEmail, onResend, isAc
           <p className="text-3xl font-black mt-2 dark:text-white">{campaigns.length}</p>
         </div>
       </div>
-      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm overflow-hidden p-5">
-        <div className="space-y-4">
+      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm overflow-hidden p-3 sm:p-5">
+        <div className="flex flex-col gap-3">
           {loading ? <MailMarketingCampaignsSkeleton /> : filteredCampaigns.map(camp => (
-            <div key={camp.id} className="flex items-center justify-between p-4 border border-slate-100 dark:border-zinc-800 rounded-xl hover:bg-slate-50 dark:hover:bg-zinc-800/40">
-              <div className="flex items-center gap-4">
-                <div className="w-10 h-10 bg-slate-100 dark:bg-zinc-800 rounded-lg flex items-center justify-center"><Mail className="w-5 h-5 text-slate-400" /></div>
-                <div><h4 className="font-bold dark:text-white">{camp.subject}</h4><p className="text-[10px] text-slate-400 dark:text-zinc-500 uppercase font-black">{new Date(camp.created_at).toLocaleString()}</p></div>
+            <div key={camp.id} className="flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4 border border-slate-100 dark:border-zinc-800 rounded-xl hover:bg-slate-50 dark:hover:bg-zinc-800/40">
+              <div className="flex items-center gap-4 min-w-0">
+                <div className="w-10 h-10 shrink-0 bg-slate-100 dark:bg-zinc-800 rounded-lg flex items-center justify-center"><Mail className="w-5 h-5 text-slate-400" /></div>
+                <div className="min-w-0"><h4 className="font-bold break-words dark:text-white">{camp.subject}</h4><p className="text-[10px] text-slate-400 dark:text-zinc-500 uppercase font-black">{new Date(camp.created_at).toLocaleString()}</p></div>
               </div>
-              <div className="flex items-center gap-4">
-                <span className="text-[10px] font-black uppercase tracking-wide text-slate-500">{camp.status === 'sent' ? 'Enviada' : camp.status === 'queued' || camp.status === 'waiting' ? 'Na fila' : camp.status === 'processing' || camp.status === 'sending' ? 'A enviar' : camp.status === 'partial_failed' ? 'Parcial' : camp.status === 'failed' ? 'Falhou' : camp.status || '—'}</span>
+              <div className="flex grow items-center justify-end gap-4">
+                <span className="whitespace-nowrap text-[10px] font-black uppercase tracking-wide text-slate-500">{camp.status === 'sent' ? 'Enviada' : camp.status === 'queued' || camp.status === 'waiting' ? 'Na fila' : camp.status === 'processing' || camp.status === 'sending' ? 'A enviar' : camp.status === 'partial_failed' ? 'Parcial' : camp.status === 'failed' ? 'Falhou' : camp.status || '—'}</span>
                 <div className="text-right"><p className="text-sm font-black dark:text-white">{`${camp.successful_sends || 0}/${camp.total_recipients || camp.recipient_count || 0}`}</p>{camp.target_audiences?.stats?.bounced > 0 && <p className="text-[10px] text-red-500 font-medium">{`${camp.target_audiences.stats.bounced} devolvidos`}</p>}</div>
                 <button onClick={() => onResend && onResend(camp)} className="p-2 hover:bg-orange-50 dark:hover:bg-orange-950/30 text-slate-400 hover:text-orange-600 rounded-lg"><RefreshCw size={14} /></button>
                 <button onClick={async () => { if (confirm("Remover campanha?")) { await removerCampanha(camp.id, currentUserEmail || ''); fetchCampaigns(); } }} className="p-2 hover:bg-red-50 dark:hover:bg-red-950/30 text-slate-400 hover:text-red-600 rounded-lg"><Trash2 size={14} /></button>
