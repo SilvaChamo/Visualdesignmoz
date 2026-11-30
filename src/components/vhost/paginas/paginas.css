@@ -9868,6 +9868,11 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
    padding-left: calc(8px * var(--z, 1))
 }
 
+/* o título «Acções» ao centro, por cima dos botões (Silva, 01/12/2026) */
+.vh .vh-mailmarketing table th:last-child:not(#x):not(#y) {
+   text-align: center
+}
+
 /* dentro do painel nunca esqueletos (regra do Silva, 13/10/2026): os blocos a pulsar do Mailmarketing não se mostram */
 .vh .vh-mailmarketing .animate-pulse {
    animation: none !important;
