@@ -970,27 +970,25 @@ function MailMarketingCampaigns({ selectedSite, currentUserEmail, onResend, isAc
   const filteredCampaigns = campaigns.filter(c => !searchTerm || c.subject?.toLowerCase().includes(searchTerm.toLowerCase()));
 
   return (
-    <div className="w-full flex flex-col gap-5 animate-in fade-in duration-500">
-      <div className="flex items-center justify-between gap-4 bg-white dark:bg-zinc-900 p-5 rounded-xl border border-slate-100 dark:border-zinc-800">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-orange-50 dark:bg-orange-950/20 rounded-xl flex items-center justify-center"><BarChart3 className="w-5 h-5 text-orange-600" /></div>
-          <div><h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">Histórico de Campanhas</h2></div>
+    <div className="w-full flex flex-col gap-3 animate-in fade-in duration-500">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <div className="col-span-2 md:col-span-1 flex items-center gap-3 bg-white dark:bg-zinc-900 p-3 rounded-xl border border-slate-100 dark:border-zinc-800">
+          <div className="w-9 h-9 shrink-0 bg-orange-50 dark:bg-orange-950/20 rounded-xl flex items-center justify-center"><BarChart3 className="w-4 h-4 text-orange-600" /></div>
+          <h2 className="text-sm font-black text-slate-900 dark:text-white tracking-tight">Histórico de Campanhas</h2>
         </div>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div className="bg-white dark:bg-zinc-900 p-6 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm">
+        <div className="flex flex-col justify-center bg-white dark:bg-zinc-900 p-3 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm">
           <span className="text-[10px] font-black text-slate-400 dark:text-zinc-500 uppercase">Total Enviado</span>
-          <p className="text-3xl font-black mt-2 dark:text-white">{campaigns.reduce((a, b) => a + (b.successful_sends || 0), 0)}</p>
+          <p className="text-xl font-black dark:text-white">{campaigns.reduce((a, b) => a + (b.successful_sends || 0), 0)}</p>
         </div>
-        <div className="bg-white dark:bg-zinc-900 p-6 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm">
+        <div className="flex flex-col justify-center bg-white dark:bg-zinc-900 p-3 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm">
           <span className="text-[10px] font-black text-slate-400 dark:text-zinc-500 uppercase">Campanhas</span>
-          <p className="text-3xl font-black mt-2 dark:text-white">{campaigns.length}</p>
+          <p className="text-xl font-black dark:text-white">{campaigns.length}</p>
         </div>
       </div>
-      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm overflow-hidden p-3 sm:p-5">
+      <div className="bg-white dark:bg-zinc-900 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm overflow-hidden p-3">
         <div className="flex flex-col gap-3">
           {loading ? <MailMarketingCampaignsSkeleton /> : filteredCampaigns.map(camp => (
-            <div key={camp.id} className="flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4 border border-slate-100 dark:border-zinc-800 rounded-xl hover:bg-slate-50 dark:hover:bg-zinc-800/40">
+            <div key={camp.id} className="flex flex-wrap items-center justify-between gap-3 p-3 border border-slate-100 dark:border-zinc-800 rounded-xl hover:bg-slate-50 dark:hover:bg-zinc-800/40">
               <div className="flex items-center gap-4 min-w-0">
                 <div className="w-10 h-10 shrink-0 bg-slate-100 dark:bg-zinc-800 rounded-lg flex items-center justify-center"><Mail className="w-5 h-5 text-slate-400" /></div>
                 <div className="min-w-0"><h4 className="font-bold break-words dark:text-white">{camp.subject}</h4><p className="text-[10px] text-slate-400 dark:text-zinc-500 uppercase font-black">{new Date(camp.created_at).toLocaleString()}</p></div>
