@@ -50,7 +50,7 @@ function useGuardado<T>(chave: string) {
 
 function ModalPortal({ children }: { children: React.ReactNode }) {
   if (typeof document === 'undefined') return null;
-  return createPortal(<div data-vh-portal>{children}</div>, document.body);
+  return createPortal(<div data-vh-portal className="mm-janela">{children}</div>, document.body);
 }
 
 // Popup partilhado de Adicionar/Editar Contacto — usado quer na página de

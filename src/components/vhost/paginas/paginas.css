@@ -9890,6 +9890,11 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
    width: auto
 }
 
+/* janelas do Mailmarketing (abrem fora do painel): os mesmos cantos de 4 px (Silva, 01/12/2026) */
+.mm-janela [class*="rounded"]:not([class*="rounded-full"]) {
+   border-radius: 4px !important
+}
+
 /* dentro do painel nunca esqueletos (regra do Silva, 13/10/2026): os blocos a pulsar do Mailmarketing não se mostram */
 .vh .vh-mailmarketing .animate-pulse {
    animation: none !important;
