@@ -7,8 +7,8 @@ const js = readFileSync(new URL('./vhostmail/cliente.ts', import.meta.url), 'utf
 const fonte = js.slice(js.indexOf('function noAparelho('), js.indexOf('function textoDe('));
 const carrega = (window) => new Function('window', fonte + ';return noAparelho')(window);
 
-const falso = (lingua, pedidos = []) => ({
-  LanguageDetector: { create: async () => ({ detect: async () => [{ detectedLanguage: lingua }] }) },
+const falso = (lingua, pedidos = [], confidence = 0.99) => ({
+  LanguageDetector: { create: async () => ({ detect: async () => [{ detectedLanguage: lingua, confidence }] }) },
   Translator: { create: async () => ({ translate: async (t) => (pedidos.push(t), t.toUpperCase()) }) },
 });
 
@@ -31,4 +31,5 @@ test('já em português não traduz; sem tradutor ou sem língua passa ao servid
   assert.deepEqual(await carrega(falso('pt'))('Olá', 'Bom dia'), { idioma: 'pt' });
   await assert.rejects(carrega({})('a', 'b'));
   await assert.rejects(carrega(falso('und'))('a', 'b'));
+  await assert.rejects(carrega(falso('so', [], 0.2))('', 'Ok, thanks'));
 });

@@ -325,16 +325,16 @@ export const CLIENTE_JS = String.raw`
 
   /* ---- traduzir a mensagem para português (botão ao lado de «Resumo com IA») ---- */
   /* No computador o Chrome traduz no próprio aparelho: sem limite de tamanho e o texto não sai daqui (Silva, 30/11/2026).
-     Sem esse tradutor (telemóvel, outros navegadores), se falhar ou ficar 60 s parado, segue-se pelo servidor. */
+     Sem esse tradutor (telemóvel, outros navegadores), sem certeza da língua, se falhar ou ficar 20 s parado, segue-se pelo servidor. */
   function noAparelho(assunto,texto){
     return new Promise(function(ok,falhou){
       var prazo;
-      function andou(){clearTimeout(prazo);prazo=setTimeout(falhou,60000)}
+      function andou(){clearTimeout(prazo);prazo=setTimeout(falhou,20000)}
       function vigiar(x){x.addEventListener('downloadprogress',andou)}
       window.LanguageDetector.create({monitor:vigiar}).then(function(d){return d.detect(texto.slice(0,3000))}).then(function(r){
         var de=(r[0]||{}).detectedLanguage||'und';
-        if(de==='pt')return {idioma:de};
-        if(de==='und')throw new Error('sem língua');
+        if(de==='und'||r[0].confidence<0.5)throw new Error('sem certeza'); /* textos curtos enganam o detector */
+        if(de.slice(0,2)==='pt')return {idioma:'pt'};
         andou();
         return window.Translator.create({sourceLanguage:de,targetLanguage:'pt',monitor:vigiar}).then(function(t){
           /* linha a linha, para manter os parágrafos; as muito compridas vão aos pedaços */
