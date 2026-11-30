@@ -410,7 +410,7 @@ export function RichTextEditor({ value, onChange, placeholder, className, style,
             className={cn("flex flex-col bg-white dark:bg-zinc-900 overflow-hidden transition-all relative", className)}
         >
             {/* Toolbar */}
-            <div className="flex items-center gap-0 px-1 py-1 border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 sticky top-0 z-30 flex-wrap">
+            <div data-ic-sem className="rte-barra flex items-center gap-0 px-1 py-1 border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 sticky top-0 z-30 flex-wrap">
                 {/* Font Family Selector */}
                 <select
                     value={activeStyles.fontName || ""}

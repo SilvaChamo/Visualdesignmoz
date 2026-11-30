@@ -479,25 +479,25 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
   };
 
   return (
-    <div className="w-full space-y-5 animate-in fade-in duration-500">
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
-        <div className="lg:col-span-3 space-y-5">
+    <div className="w-full flex flex-col gap-3 animate-in fade-in duration-500">
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-3">
+        <div className="lg:col-span-3 flex min-w-0 flex-col gap-3">
           <div className="bg-white dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 shadow-sm overflow-hidden flex flex-col min-h-[600px]">
             {/* no telemóvel: o título em cima e, por baixo, o remetente e os botões numa só coluna, a toda a largura
                 (Silva, 14/10/2026: nada pode passar da largura do ecrã) */}
-            <div className="bg-slate-200 dark:bg-zinc-800 px-5 py-3 border-b border-slate-300 dark:border-zinc-700 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3">
+            <div className="bg-slate-200 dark:bg-zinc-800 px-3 py-2 border-b border-slate-300 dark:border-zinc-700 flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2">
                 <Newspaper className="w-5 h-5 text-slate-600 dark:text-zinc-400" />
-                <h2 className="font-black text-slate-800 dark:text-zinc-200 uppercase tracking-widest text-xs">Editor de Mensagem</h2>
+                <h2 className="font-black text-slate-800 dark:text-zinc-200 uppercase tracking-widest text-xs whitespace-nowrap">Editor de Mensagem</h2>
               </div>
-              <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:gap-3">
-                <div className="flex items-center gap-2 bg-white dark:bg-zinc-900 rounded-sm border border-slate-300 dark:border-zinc-700 px-2 h-8">
+              <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+                <div className="mm-remetente flex items-center gap-1 bg-white dark:bg-zinc-900 rounded-sm border border-slate-300 dark:border-zinc-700 px-2">
                   <Mail className="w-4 h-4 text-slate-500 dark:text-zinc-400 shrink-0" />
                   <select
                     value={senderEmail}
                     onChange={(e) => setSenderEmail(e.target.value)}
                     disabled={loadingDomainEmails || domainEmails.length === 0}
-                    className="h-full min-w-0 flex-1 px-1 text-xs font-bold text-slate-700 dark:text-zinc-300 bg-transparent border-none focus:outline-none focus:ring-0 sm:min-w-[200px] sm:max-w-[300px]"
+                    className="h-full min-w-0 flex-1 px-1 text-xs font-bold text-slate-700 dark:text-zinc-300 bg-transparent border-none focus:outline-none focus:ring-0 sm:w-[220px]"
                   >
                     {loadingDomainEmails ? (
                       <option value="">A carregar...</option>
@@ -520,15 +520,15 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
             </div>
             <div className="">
               <RichTextEditor value={content} onChange={setContent} placeholder="Escreva o corpo do seu email aqui..." className="min-h-[500px] border-none" noTopPadding>
-                <div className="px-5 py-2 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 flex items-center gap-4">
-                  <span className="text-[10px] font-black text-slate-500 dark:text-zinc-400 uppercase tracking-widest shrink-0 border-r border-slate-200 dark:border-zinc-700 pr-4">Assunto</span>
+                <div className="mm-assunto px-3 py-1 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 flex items-center gap-2">
+                  <span className="text-[10px] font-black text-slate-500 dark:text-zinc-400 uppercase tracking-widest shrink-0 border-r border-slate-200 dark:border-zinc-700 pr-2">Assunto</span>
                   <input type="text" placeholder="Escreva aqui o assunto da sua campanha..." value={subject} onChange={(e) => setSubject(e.target.value)} className="w-full bg-transparent border-none focus:ring-0 outline-none text-sm font-bold text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 p-0" />
                   <MultiFileUpload value={attachments} onChange={setAttachments} folder="client-marketing" layout="minimal" showList={false} className="shrink-0" />
                 </div>
               </RichTextEditor>
             </div>
             {/* no telemóvel os dois botões uns por baixo dos outros, a toda a largura (Silva, 14/10/2026) */}
-            <div className="px-5 py-4 bg-slate-50 dark:bg-zinc-800/60 border-t border-slate-200 dark:border-zinc-800 flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end [&>button]:w-full sm:[&>button]:w-auto">
+            <div className="px-3 py-2 bg-slate-50 dark:bg-zinc-800/60 border-t border-slate-200 dark:border-zinc-800 flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end [&>button]:w-full sm:[&>button]:w-auto">
               <Button type="button" onClick={handleClearForm} disabled={isSending} className="!bg-slate-100 hover:!bg-red-600 hover:!text-white text-slate-700 dark:!bg-zinc-800 dark:text-zinc-300 gap-2 font-black uppercase text-[10px] tracking-widest h-8 px-4 rounded-sm transition-all border border-slate-200 dark:border-zinc-700">
                 Limpar
               </Button>
@@ -537,7 +537,7 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
               </Button>
             </div>
           </div>
-          <div className="bg-white dark:bg-zinc-900 p-5 rounded-lg border border-slate-100 dark:border-zinc-800 shadow-sm space-y-5">
+          <div className="bg-white dark:bg-zinc-900 p-3 rounded-lg border border-slate-100 dark:border-zinc-800 shadow-sm flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
                 <FileIcon className="w-4 h-4 text-orange-600" /> Ficheiros em Anexo
@@ -549,13 +549,13 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
             <MultiFileUpload value={attachments} onChange={setAttachments} folder="client-marketing" layout="default" description="PDF, Imagens, Documentos (Máx 10MB)" />
           </div>
         </div>
-        <div className="space-y-5">
-          <div className="bg-white dark:bg-zinc-900 p-5 rounded-lg border border-slate-100 dark:border-zinc-800 shadow-sm space-y-5">
+        <div className="flex flex-col gap-3">
+          <div className="bg-white dark:bg-zinc-900 p-3 rounded-lg border border-slate-100 dark:border-zinc-800 shadow-sm flex flex-col gap-3">
             <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">Destinatários</h3>
-            <div className="space-y-3">
+            <div className="flex flex-col gap-2">
               {listas.map(plan => (
                 <div key={plan} className={`group rounded-lg border transition-all overflow-hidden ${selectedPlans.includes(plan) ? 'bg-orange-50 dark:bg-orange-950/20 border-orange-200 dark:border-orange-900/40' : 'bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-700'}`}>
-                  <div className="flex items-center gap-3 p-2.5">
+                  <div className="flex items-center gap-2 px-3 py-1">
                     <Checkbox id={`plan-${plan}`} checked={selectedPlans.includes(plan)} onCheckedChange={() => handlePlanToggle(plan)} />
                     <label htmlFor={`plan-${plan}`} className={`text-xs font-bold flex-1 cursor-pointer ${selectedPlans.includes(plan) ? 'text-orange-700 dark:text-orange-400' : 'text-slate-600 dark:text-zinc-400'}`}>
                       {plan}
@@ -594,8 +594,8 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
               </button>
             </div>
             {selectedSite && domainReputation && (
-              <div className="mt-4 p-4 rounded-lg border border-slate-200/70 dark:border-zinc-700 shadow-sm">
-                <div className="flex items-center justify-between mb-3">
+              <div className="flex flex-col gap-2 p-3 rounded-lg border border-slate-200/70 dark:border-zinc-700 shadow-sm">
+                <div className="flex items-center justify-between">
                    <div>
                      <span className="text-sm font-bold text-slate-700 dark:text-zinc-300">Limite Diário</span>
                      <div className="text-[10px] text-red-500 font-medium">{`${domainReputation.remainingToday} de ${domainReputation.dailyLimit} emails disponíveis hoje`}</div>
@@ -620,9 +620,9 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
       {showNewListPopup && (
         <ModalPortal>
           <div className="fixed inset-0 bg-slate-900/20 dark:bg-black/60 flex items-center justify-center z-[100]">
-            <div className="bg-white dark:bg-zinc-900 rounded-xl p-8 w-full max-w-sm mx-4">
-              <h3 className="text-lg font-black text-slate-900 dark:text-white mb-5">Nova Lista</h3>
-              <input autoFocus type="text" placeholder="Ex: Clientes VIP..." value={newListTitle} onChange={(e) => setNewListTitle(e.target.value)} className="w-full px-4 py-3 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 dark:text-white rounded-lg text-sm mb-5" />
+            <div className="bg-white dark:bg-zinc-900 rounded-xl p-5 w-full max-w-sm mx-4">
+              <h3 className="text-lg font-black text-slate-900 dark:text-white mb-3">Nova Lista</h3>
+              <input autoFocus type="text" placeholder="Ex: Clientes VIP..." value={newListTitle} onChange={(e) => setNewListTitle(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 dark:text-white rounded-lg text-sm mb-3" />
               <div className="flex gap-3">
                 <button
                   onClick={async () => {
@@ -636,9 +636,9 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
                       toast.error(error.message || "Erro ao criar lista");
                     }
                   }}
-                  className="flex-1 bg-black text-white py-3 rounded-lg text-[10px] font-black uppercase"
+                  className="flex-1 bg-black text-white py-2 rounded-lg text-[10px] font-black uppercase"
                 >Adicionar</button>
-                <button onClick={() => setShowNewListPopup(false)} className="flex-1 bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 py-3 rounded-lg text-[10px] font-black uppercase">Cancelar</button>
+                <button onClick={() => setShowNewListPopup(false)} className="flex-1 bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 py-2 rounded-lg text-[10px] font-black uppercase">Cancelar</button>
               </div>
             </div>
           </div>
@@ -656,10 +656,10 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
       {showSuccessDialog && (
         <ModalPortal>
           <div className="fixed inset-0 bg-slate-900/20 dark:bg-black/60 flex items-center justify-center z-[100]">
-            <div className="bg-white dark:bg-zinc-900 rounded-xl p-10 w-full max-w-sm mx-4 text-center">
-              <div className="w-16 h-16 bg-emerald-100 dark:bg-emerald-950/30 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4"><Check className="w-8 h-8" /></div>
-              <h3 className="text-xl font-black text-slate-900 dark:text-white mb-6">Campanha na fila</h3>
-              <button onClick={() => { setShowSuccessDialog(false); setSubject(""); setContent(""); }} className="w-full bg-emerald-600 text-white py-3.5 rounded-lg text-[10px] font-black uppercase">OK, Fechar Editor</button>
+            <div className="bg-white dark:bg-zinc-900 rounded-xl p-6 w-full max-w-sm mx-4 text-center">
+              <div className="w-12 h-12 bg-emerald-100 dark:bg-emerald-950/30 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4"><Check className="w-6 h-6" /></div>
+              <h3 className="text-base font-black text-slate-900 dark:text-white mb-4">Campanha na fila</h3>
+              <button onClick={() => { setShowSuccessDialog(false); setSubject(""); setContent(""); }} className="w-full bg-emerald-600 text-white py-2 rounded-lg text-[10px] font-black uppercase">OK, Fechar Editor</button>
             </div>
           </div>
         </ModalPortal>
@@ -667,7 +667,7 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
       {showValidationError && (
         <ModalPortal>
           <div className="fixed inset-0 bg-slate-900/20 dark:bg-black/60 flex items-center justify-center z-50">
-            <div className="bg-white dark:bg-zinc-900 rounded-xl p-8 max-w-sm w-full mx-4 shadow-2xl">
+            <div className="bg-white dark:bg-zinc-900 rounded-xl p-5 max-w-sm w-full mx-4 shadow-2xl">
               <div className="flex flex-col items-center gap-3 mb-3 text-center">
                 <AlertTriangle className="w-10 h-10 text-red-600" />
                 <h3 className="font-bold dark:text-white">Campos Obrigatórios</h3>
@@ -675,7 +675,7 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
               <div className="space-y-1.5 mb-4 text-center text-xs text-red-600 dark:text-red-400">
                 {validationErrors.map((error, i) => <div key={i}>{error}</div>)}
               </div>
-              <button onClick={() => setShowValidationError(false)} className="w-full bg-red-600 text-white py-3 rounded-lg font-black uppercase text-[10px]">Entendido</button>
+              <button onClick={() => setShowValidationError(false)} className="w-full bg-red-600 text-white py-2 rounded-lg font-black uppercase text-[10px]">Entendido</button>
             </div>
           </div>
         </ModalPortal>
@@ -838,7 +838,7 @@ function MailMarketingContacts({ selectedSite, setSelectedSite, sites, listas, s
   };
 
   return (
-    <div className="w-full space-y-6 animate-in fade-in duration-500">
+    <div className="w-full flex flex-col gap-3 animate-in fade-in duration-500">
       {/* Cabeçalho: tabs de listas em vez do título/subtítulo (a descrição
           agora vive na barra principal do painel, ver useAdminSectionChrome
           acima) — cada lista é uma tab, "Todos" mostra tudo. */}
