@@ -2,12 +2,15 @@
 
 import { useState } from "react";
 import { X, LayoutTemplate, Newspaper, Megaphone, AlertTriangle, FileText, Check } from "lucide-react";
+import { CompanyLogoUpload } from "@/components/vhost/comuns/CompanyLogoUpload";
 
 interface EmailTemplatesProps {
     onSelect: (html: string) => void;
     onClose: () => void;
-    /** Logo a usar no cabeçalho dos templates. null/undefined -> mostra um placeholder ("O seu logótipo aqui"), usado enquanto uma conta revendedor/cliente/profissional ainda não enviou o logo da sua própria empresa. */
+    /** Logótipo enviado pela conta, para o cabeçalho dos templates. Sem ele, o admin usa o da VisualDesign e as outras contas vêem "[O seu logótipo aqui]". */
     brandLogoUrl?: string | null;
+    /** Com isto, a janela deixa enviar, trocar e remover o logótipo da conta. */
+    onBrandLogoChange?: (url: string | null) => void;
     brandLogoAlt?: string;
     /** Conta VisualDesign (admin) -> rodapé com os dados reais da empresa. Qualquer outra conta mantém os campos como texto editável ([Nome da Empresa], etc.), porque não temos os dados reais dela. */
     isAdminAccount?: boolean;
@@ -68,8 +71,12 @@ function buildSocialIconsHtml(accent: string): string {
 // reservar o espaço certo antes de a imagem carregar).
 function buildHeaderHtml(background: string, logoUrl: string | null | undefined, logoAlt: string): string {
     const accent = accentFor(background);
+    // um logótipo enviado pela conta pode ter qualquer proporção: não se forçam as medidas do da VisualDesign
+    const size = logoUrl === VISUALDESIGN_LOGO_URL
+        ? `width="${LOGO_DISPLAY_WIDTH}" height="${LOGO_DISPLAY_HEIGHT}" style="display:block;width:${LOGO_DISPLAY_WIDTH}px;height:${LOGO_DISPLAY_HEIGHT}px;`
+        : `height="${LOGO_DISPLAY_HEIGHT}" style="display:block;width:auto;height:auto;max-width:${LOGO_DISPLAY_WIDTH}px;max-height:${LOGO_DISPLAY_HEIGHT}px;`;
     const logoCell = logoUrl
-        ? `<img src="${logoUrl}" alt="${logoAlt}" width="${LOGO_DISPLAY_WIDTH}" height="${LOGO_DISPLAY_HEIGHT}" style="display:block;width:${LOGO_DISPLAY_WIDTH}px;height:${LOGO_DISPLAY_HEIGHT}px;border:0;outline:none;text-decoration:none;" />`
+        ? `<img src="${logoUrl}" alt="${logoAlt}" ${size}border:0;outline:none;text-decoration:none;" />`
         : `<span style="color:#ffffff;opacity:0.7;font-size:13px;font-weight:600;">[O seu logótipo aqui]</span>`;
 
     return `
@@ -343,12 +350,14 @@ ${buildHeaderHtml(COLOR_BLACK, brand.logoUrl, brand.logoAlt)}
     ];
 }
 
-export function EmailTemplates({ onSelect, onClose, brandLogoUrl, brandLogoAlt, isAdminAccount = true }: EmailTemplatesProps) {
+export function EmailTemplates({ onSelect, onClose, brandLogoUrl, onBrandLogoChange, brandLogoAlt, isAdminAccount = true }: EmailTemplatesProps) {
     const [selectedId, setSelectedId] = useState<string | null>(null);
 
-    const brand: BrandInfo = isAdminAccount
-        ? { logoUrl: VISUALDESIGN_LOGO_URL, logoAlt: 'VisualDesign', isAdmin: true }
-        : { logoUrl: brandLogoUrl ?? null, logoAlt: brandLogoAlt || 'Logótipo da empresa', isAdmin: false };
+    const brand: BrandInfo = {
+        logoUrl: brandLogoUrl || (isAdminAccount ? VISUALDESIGN_LOGO_URL : null),
+        logoAlt: brandLogoAlt || (isAdminAccount && !brandLogoUrl ? 'VisualDesign' : 'Logótipo da empresa'),
+        isAdmin: isAdminAccount,
+    };
     const templates = buildTemplates(brand);
 
     const colorMap: Record<string, { bg: string; border: string; text: string; ring: string }> = {
@@ -384,6 +393,11 @@ export function EmailTemplates({ onSelect, onClose, brandLogoUrl, brandLogoAlt, 
 
                 {/* Templates Grid */}
                 <div className="p-6 flex-1 overflow-y-auto">
+                    {onBrandLogoChange && (
+                        <div className="mb-4">
+                            <CompanyLogoUpload value={brandLogoUrl ?? null} onChange={onBrandLogoChange} />
+                        </div>
+                    )}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {templates.map((template) => {
                             const colors = colorMap[template.color];

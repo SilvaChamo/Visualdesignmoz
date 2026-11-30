@@ -47,19 +47,19 @@ export function CompanyLogoUpload({ value, onChange }: { value: string | null; o
       <label className="text-xs font-bold text-gray-600 dark:text-zinc-400 uppercase tracking-wider">Logótipo da Empresa</label>
       <p className="text-[11px] text-gray-400 dark:text-zinc-500 leading-relaxed">Aparece no cabeçalho dos templates de email, em vez do logo da VisualDesign.</p>
       <div className="flex items-center gap-3">
-        <div className="w-32 h-14 rounded-md border border-dashed border-gray-300 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 flex items-center justify-center overflow-hidden shrink-0">
+        <div className="w-32 h-14 rounded-md border border-dashed border-gray-300 dark:border-zinc-700 bg-zinc-800 flex items-center justify-center overflow-hidden min-w-0">
           {value ? (
             <img src={value} alt="Logótipo da empresa" className="max-w-full max-h-full object-contain" />
           ) : (
             <ImageIcon className="w-5 h-5 text-gray-300 dark:text-zinc-600" />
           )}
         </div>
-        <input type="file" accept="image/*" ref={fileInputRef} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleUpload(f); }} />
+        <input type="file" accept="image/png,image/jpeg,image/gif" ref={fileInputRef} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleUpload(f); }} />
         <button
           type="button"
           disabled={loading}
           onClick={() => fileInputRef.current?.click()}
-          className="h-9 px-3 rounded-md border border-gray-200 dark:border-zinc-700 text-xs font-bold text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800 flex items-center gap-2 disabled:opacity-50"
+          className="h-9 px-3 rounded-md border border-gray-200 dark:border-zinc-700 text-xs font-bold text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800 flex items-center gap-2 shrink-0 whitespace-nowrap disabled:opacity-50"
         >
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
           {value ? 'Alterar' : 'Enviar logótipo'}
@@ -70,7 +70,7 @@ export function CompanyLogoUpload({ value, onChange }: { value: string | null; o
             disabled={loading}
             onClick={handleRemove}
             title="Remover logótipo"
-            className="h-9 w-9 rounded-md border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 flex items-center justify-center disabled:opacity-50"
+            className="h-9 w-9 rounded-md border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 flex items-center justify-center shrink-0 disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>

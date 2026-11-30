@@ -79,4 +79,5 @@ export const extras: Record<string, string> = {
  "Puro Black": "Pure Black",
  "Obsidian Black": "Obsidian Black",
  "Cinza Suave": "Soft Grey",
+ "Use uma imagem PNG, JPG ou GIF.": "Use a PNG, JPG or GIF image.",
 };

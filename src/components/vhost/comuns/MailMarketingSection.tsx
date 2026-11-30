@@ -245,9 +245,8 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
   const [companyLogoUrl, setCompanyLogoUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isAdminAccount) return;
     fetchCompanyLogoUrl().then(setCompanyLogoUrl);
-  }, [isAdminAccount]);
+  }, []);
   const [showNewListPopup, setShowNewListPopup] = useState(false);
   const [newListTitle, setNewListTitle] = useState("");
   const [addContactList, setAddContactList] = useState<string | null>(null);
@@ -598,6 +597,7 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
           onClose={() => setShowTemplates(false)}
           isAdminAccount={isAdminAccount}
           brandLogoUrl={companyLogoUrl}
+          onBrandLogoChange={setCompanyLogoUrl}
         />
       )}
       {showNewListPopup && (

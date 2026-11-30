@@ -38,7 +38,8 @@ export async function POST(request: NextRequest) {
   const form = await request.formData();
   const file = form.get('file') as File | null;
   if (!file) return NextResponse.json({ error: 'Ficheiro em falta.' }, { status: 400 });
-  if (!file.type.startsWith('image/')) return NextResponse.json({ error: 'O ficheiro tem de ser uma imagem.' }, { status: 400 });
+  // só o que os programas de e-mail mostram; um SVG ainda podia levar código para o armazenamento público
+  if (!['image/png', 'image/jpeg', 'image/gif'].includes(file.type)) return NextResponse.json({ error: 'Use uma imagem PNG, JPG ou GIF.' }, { status: 400 });
   if (file.size > MAX_SIZE_BYTES) return NextResponse.json({ error: 'Imagem demasiado grande (máx. 2MB).' }, { status: 400 });
 
   await ensureCompanyLogoBucket();
