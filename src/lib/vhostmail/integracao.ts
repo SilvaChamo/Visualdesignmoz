@@ -239,8 +239,12 @@ export const INTEGRACAO_JS = String.raw`
     var sozinho=false;try{sozinho=window.top===window}catch(e){}
     if(perm()==='granted'||sozinho)registo().catch(function(){});
     if(perm()==='granted')subscreverPush(false);
-    function mostraFaixa(){document.body.classList.add('vm-bn-on')}
-    function escondeFaixa(){document.body.classList.remove('vm-bn-on')}
+    /* com as notificações activas a faixa nunca surge, mesmo que tenham sido activadas depois de a página abrir; a faixa de
+       «sem ligação» (vm-off) usa o mesmo sítio e não se esconde */
+    function mostraFaixa(){if(perm()!=='granted')document.body.classList.add('vm-bn-on')}
+    function escondeFaixa(){if(!document.body.classList.contains('vm-off'))document.body.classList.remove('vm-bn-on')}
+    /* activadas noutro sítio (aplicação instalada, outro separador ou definições do navegador): a faixa aberta fecha-se logo */
+    try{navigator.permissions.query({name:'notifications'}).then(function(s){s.onchange=function(){if(perm()==='granted'){escondeFaixa();subscreverPush(false)}}}).catch(function(){})}catch(e){}
     /* a faixa volta em cada visita até as notificações ficarem activadas; se o navegador as tiver bloqueado, explica como desbloquear */
     function textoFaixa(){
       var b=document.getElementById('banner');if(!b||!b.firstChild)return;
