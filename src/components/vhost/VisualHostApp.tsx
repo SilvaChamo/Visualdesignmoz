@@ -23,7 +23,7 @@ import { MenuExtraModal, MoreMenuModal } from './modals';
 import { SCREENS, denyScreen, placeholder, type Screen } from './screens';
 import { PesquisaNaPagina } from './pesquisa-pagina';
 import { useTituloAjustado } from './titulo-ajustado';
-import { PANEL_INACTIVITY_MS, SAIR_POR_INATIVIDADE_ATIVO } from '@/lib/session-inactivity';
+import { LAST_ACTIVITY_STORAGE_KEY, PANEL_INACTIVITY_MS, SAIR_POR_INATIVIDADE_ATIVO } from '@/lib/session-inactivity';
 import { BarraTopo, EsperaPagina, atividadeComeca, instalarContador, type Espera } from './carga';
 import { BarrasDa } from './carregador-da';
 import { ClientSidePanel } from '@/components/vhost/comuns/ClientProductsHub';
@@ -798,7 +798,7 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
   }, []);
 
   // Limpeza comum ao terminar a sessão, seja por "Sair" ou por inactividade.
-  const limparSessao = useCallback(async () => {
+  const limparSessao = useCallback(async (onde?: 'so-este') => {
     apagarCache();
     guardarEntrarComo('', []);
     esquecerTemas();
@@ -808,7 +808,7 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
       await Promise.all(['vm-corpo', 'vhostmail-pagina'].map((n) => caches.delete(n)));
     } catch {}
     try {
-      await auth.signOut();
+      await auth.signOut(onde);
     } catch {}
   }, []);
 
@@ -823,7 +823,7 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
   // 24/10/2026: "ao ser desalogado por inactividade volta para o login do painel"; o Sair é que vai para o login do site).
   const irParaEntradaDoPainel = useCallback(
     async (caminho = '') => {
-      await limparSessao();
+      await limparSessao('so-este');
       window.location.assign(BASE + (caminho && caminho !== '/' ? caminho : ''));
     },
     [limparSessao],
@@ -1393,7 +1393,7 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
     if (st.carga !== 'ok') return;
     if (!SAIR_POR_INATIVIDADE_ATIVO) return; // desligado por agora (ver session-inactivity.ts)
     const LIMITE = PANEL_INACTIVITY_MS;
-    const K = 'vh-ultimo-toque';
+    const K = LAST_ACTIVITY_STORAGE_KEY;
     let ultimo = Date.now();
     let gravado = 0;
     const toque = () => {

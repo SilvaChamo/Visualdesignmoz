@@ -372,6 +372,14 @@ export const INTEGRACAO_JS = String.raw`
     }
     if(perm()==='default')setTimeout(function(){tentaPopAviso(0)},1700);
   })();
+  /* Dentro do painel, o que se faz no VhostMail conta como actividade: os toques num quadro não chegam à página de fora e a sessão
+     terminava a meio do trabalho (Silva, 30/11/2026). A mesma chave de src/lib/session-inactivity.ts. */
+  (function(){
+    try{if(window.top===window)return}catch(e){}
+    var gravado=0;
+    function toque(){var n=Date.now();if(n-gravado<15000)return;gravado=n;try{localStorage.setItem('vd_panel_last_activity_at',String(n))}catch(e){}}
+    ['pointerdown','pointermove','keydown','wheel','touchstart','scroll'].forEach(function(e){window.addEventListener(e,toque,{passive:true,capture:true})});
+  })();
   /* VhostMail como aplicação no computador (PWA só do VhostMail; Silva, 18/11/2026): «Baixar o app do VhostMail» na gaveta instala-o.
      Dentro do painel (quadro) o navegador não oferece a instalação: abre-se a página própria (?app=1&instalar=1), que a oferece. */
   (function(){

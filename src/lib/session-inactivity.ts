@@ -12,14 +12,25 @@ export function isPanelRoute(pathname: string): boolean {
   )
 }
 
+/** A hora da última actividade é uma só para todos os separadores (e para o VhostMail dentro do painel): um separador parado não
+ *  pode terminar a sessão de quem está a trabalhar noutro */
 export function touchPanelActivity(): void {
   if (typeof window === 'undefined') return
-  sessionStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(Date.now()))
+  try {
+    localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(Date.now()))
+  } catch {
+    /* armazenamento indisponível */
+  }
 }
 
 export function getIdleMs(): number {
   if (typeof window === 'undefined') return 0
-  const raw = sessionStorage.getItem(LAST_ACTIVITY_STORAGE_KEY)
+  let raw: string | null = null
+  try {
+    raw = localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY)
+  } catch {
+    /* armazenamento indisponível */
+  }
   if (!raw) {
     touchPanelActivity()
     return 0
@@ -38,7 +49,11 @@ export function isIdleBeyond(limitMs: number): boolean {
 
 export function clearPanelActivity(): void {
   if (typeof window === 'undefined') return
-  sessionStorage.removeItem(LAST_ACTIVITY_STORAGE_KEY)
+  try {
+    localStorage.removeItem(LAST_ACTIVITY_STORAGE_KEY)
+  } catch {
+    /* armazenamento indisponível */
+  }
 }
 
 export function getInactivityConfig(pathname: string) {
