@@ -180,7 +180,7 @@ export const CLIENTE_JS = String.raw`
     var x=m._cor,miolo=x.html||('<pre>'+String(x.texto||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</pre>');
     if(m._mostrarTrad&&m._trad)miolo='<div class="vmt">Traduzido automaticamente para português</div><pre>'+String(m._trad.texto||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</pre>';
     var doc='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: https: http:; style-src \'unsafe-inline\'"><base target="_blank">'+
-      '<style>html{background:#fff;color:#222}body{margin:0;font:'+(innerWidth<=430?13:innerWidth<1280?13.5:14)+'px/1.55 -apple-system,system-ui,Segoe UI,sans-serif;word-wrap:break-word}img{max-width:100%;height:auto}pre{white-space:pre-wrap;font:inherit;margin:0}blockquote{margin:0 0 0 8px;padding-left:10px;border-left:3px solid #ddd}a{color:#c01825}.vmt{font-size:12px;color:#777;margin:0 0 10px;padding-bottom:8px;border-bottom:1px dashed #ddd}</style>'+miolo;
+      '<style>html{background:#fff;color:#222}body{margin:0;font:'+(innerWidth<=430?13:innerWidth<1500?13.5:14)+'px/1.55 -apple-system,system-ui,Segoe UI,sans-serif;word-wrap:break-word}img{max-width:100%;height:auto}pre{white-space:pre-wrap;font:inherit;margin:0}blockquote{margin:0 0 0 8px;padding-left:10px;border-left:3px solid #ddd}a{color:#c01825}.vmt{font-size:12px;color:#777;margin:0 0 10px;padding-bottom:8px;border-bottom:1px dashed #ddd}</style>'+miolo;
     return '<iframe class="vm-corpo" sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin" referrerpolicy="no-referrer" srcdoc="'+attr(doc)+'" onload="vmAjusta(this)" style="width:100%;border:0;display:block;height:140px;border-radius:4px;background:#fff"></iframe>';
   }
   var _mc=msgCard;
@@ -827,7 +827,7 @@ body.vm-rz iframe{pointer-events:none}
   .rtitle h1+.ai{margin-left:-8px}
 }
 /* ecrãs abaixo de 13 polegadas: a letra dos e-mails desce com o tamanho do aparelho (computador pequeno, tablet, telemóvel) */
-@media (max-width:1279px){
+@media (max-width:1499px){
   .it .from{font-size:14px}
   .it .subj,.it .prev{font-size:13px}
   .it .meta{font-size:11.5px}
