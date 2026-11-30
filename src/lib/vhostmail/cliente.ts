@@ -812,6 +812,8 @@ body.vm-rz iframe{pointer-events:none}
 /* botões dos seleccionados no cimo da lista: encolhem para caber na lista estreita */
 .lhead .bulk{flex:1;min-width:0;gap:2px}
 .lhead .bulk button{flex:0 1 30px;min-width:0}
+/* telemóvel e tablet: a lista ocupa o espaço que há (a largura de 351px empurrava-a para fora do ecrã) */
+@media (max-width:900px){#list{width:auto;min-width:0}#vmrz{display:none}}
 /* favorito, ponto de não lido e caixa de seleção: cada um no seu sítio, sem se tocarem */
 .it .cb{top:16px}
 .it .star{top:40px;left:10px}
