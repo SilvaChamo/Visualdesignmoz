@@ -804,6 +804,10 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
     esquecerTemas();
     tirarEntrada();
     try {
+      // o correio guardado para o VhostMail sem ligação sai deste aparelho (as acções por enviar ficam para a próxima entrada)
+      await Promise.all(['vm-corpo', 'vhostmail-pagina'].map((n) => caches.delete(n)));
+    } catch {}
+    try {
       await auth.signOut();
     } catch {}
   }, []);

@@ -1,9 +1,37 @@
 // VhostMail: mostra as notificações de e-mail novo (no telemóvel o navegador só as deixa mostrar por um service worker) e, ao
-// tocar numa, volta à janela do painel. Não guarda nada em cache nem muda o resto do site.
+// tocar numa, volta à janela do painel. Guarda só a página do VhostMail, para a aplicação abrir sem ligação; não muda o resto do site.
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
-// sem cache: o pedido segue sempre pela rede (o VhostMail é o correio real); o «fetch» existe só para o navegador permitir instalar a app
-self.addEventListener('fetch', function () {});
+// Só a página do VhostMail: vem sempre pela rede e a última que veio certa fica guardada para quando não há ligação. Os pedidos à
+// caixa (o correio real) seguem sempre pela rede. Se a sessão acabou (401/403), a página guardada apaga-se.
+var PAGINA = 'vhostmail-pagina';
+var ULTIMA = '/api/vhost/vhostmail?ultima=1';
+self.addEventListener('fetch', function (e) {
+  var r = e.request;
+  if (r.method !== 'GET' || r.mode !== 'navigate') return;
+  var u = new URL(r.url);
+  if (u.pathname !== '/api/vhost/vhostmail') return;
+  e.respondWith(
+    fetch(r).then(function (res) {
+      if (res.status === 401 || res.status === 403) return caches.delete(PAGINA).then(function () { return res; });
+      if (!res.ok || res.redirected || String(res.headers.get('content-type')).indexOf('text/html') < 0) return res;
+      var a = res.clone(), b = res.clone();
+      return caches.open(PAGINA).then(function (c) {
+        return Promise.all([c.put(r.url, a), u.searchParams.get('app') === '1' ? c.put(ULTIMA, b) : null]);
+      }).catch(function () {}).then(function () { return res; });
+    }, function (erro) {
+      return caches.open(PAGINA).then(function (c) {
+        return c.match(r.url).then(function (x) {
+          // sem a conta no endereço (a aplicação instalada) serve a última aberta; com conta, nunca a de outra caixa
+          return x || (u.searchParams.get('conta') ? null : c.match(ULTIMA));
+        });
+      }).then(function (x) {
+        if (x) return x;
+        throw erro;
+      });
+    })
+  );
+});
 // Aviso de e-mail novo enviado pelo servidor (Web Push) — chega mesmo com o VhostMail fechado. Se o VhostMail estiver aberto e à vista, não
 // repete o aviso (a página já avisa e toca sozinha); o aviso de teste (forcar) mostra-se sempre.
 self.addEventListener('push', function (e) {

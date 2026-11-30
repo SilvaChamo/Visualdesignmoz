@@ -5,7 +5,7 @@ self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys()
-      .then(function (chaves) { return Promise.all(chaves.map(function (c) { return caches.delete(c); })); })
+      .then(function (chaves) { return Promise.all(chaves.filter(function (c) { return c !== 'vm-corpo' && c !== 'vhostmail-pagina'; }).map(function (c) { return caches.delete(c); })); })
       .then(function () { return self.registration.unregister(); })
   );
 });
