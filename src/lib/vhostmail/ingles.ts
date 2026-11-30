@@ -99,7 +99,6 @@ export const INGLES: Record<string, string> = {
   'Sem ligação: isto ainda não está guardado neste aparelho.': 'Offline: this is not saved on this device yet.',
   'Já pode programar e-mails e baixar o VhostMail para o seu computador.': 'You can now schedule e-mails and download VhostMail to your computer.',
   'Baixar agora': 'Download now',
-  'As suas caixas': 'Your mailboxes',
   'Adicionar conta do Gmail': 'Add Gmail account',
   'Escolher uma das suas caixas': 'Choose one of your mailboxes',
   'Conta adicionada': 'Account added',

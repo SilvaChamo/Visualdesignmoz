@@ -123,7 +123,8 @@ export const INTEGRACAO_JS = String.raw`
       seta.type='button';seta.className='vm-seta';seta.hidden=true;seta.setAttribute('aria-label','Escolher uma das suas caixas');seta.setAttribute('aria-expanded','false');seta.innerHTML=ic('chevron-down');
       campo.appendChild(seta);
       caixas.className='vm-minhas';caixas.style.display='none';
-      campo.insertAdjacentElement('afterend',caixas);
+      campo.appendChild(caixas);
+      var fechar=function(){caixas.style.display='none';seta.setAttribute('aria-expanded','false')};
       var porJuntar=function(){
         var L=[];try{L=JSON.parse(localStorage.getItem('vd-vhostmail-contas')||'[]')}catch(e){}
         if(!Array.isArray(L))L=[];
@@ -132,9 +133,9 @@ export const INTEGRACAO_JS = String.raw`
       var pintaCaixas=function(abrir){
         var falta=porJuntar(),q=i.value.trim().toLowerCase(),l=falta.filter(function(c){return !q||c.indexOf(q)>=0});
         seta.hidden=!falta.length;campo.classList.toggle('com-seta',!!falta.length);
-        var ver=abrir&&!!l.length;seta.setAttribute('aria-expanded',ver?'true':'false');
-        if(!ver){caixas.style.display='none';return}
-        caixas.innerHTML='<label>As suas caixas</label>'+l.map(function(c){return '<button type="button" data-vmcx="'+esc(c)+'"><span class="av">'+esc(c.charAt(0).toUpperCase())+'</span><span class="em">'+esc(c)+'</span></button>'}).join('');
+        if(!abrir||!l.length){fechar();return}
+        seta.setAttribute('aria-expanded','true');
+        caixas.innerHTML=l.map(function(c){return '<button type="button" data-vmcx="'+esc(c)+'"><span class="av">'+esc(c.charAt(0).toUpperCase())+'</span><span class="em">'+esc(c)+'</span></button>'}).join('');
         caixas.style.display='';
         caixas.querySelectorAll('[data-vmcx]').forEach(function(b){b.onclick=function(){
           if(window.vhostmailJuntarConta)window.vhostmailJuntarConta(b.dataset.vmcx);
@@ -145,6 +146,10 @@ export const INTEGRACAO_JS = String.raw`
       i.addEventListener('click',function(){pintaCaixas(true)});
       i.addEventListener('input',function(){pintaCaixas(true)});
       i.addEventListener('keydown',function(e){if(e.key==='ArrowDown')pintaCaixas(true)});
+      /* a lista é um menu suspenso por cima da janela, que fica com a mesma altura (Silva, 30/11/2026); fecha ao tocar fora, com Tab ou com Esc */
+      o.addEventListener('pointerdown',function(e){if(!campo.contains(e.target))fechar()});
+      campo.addEventListener('focusout',function(e){if(e.relatedTarget&&!campo.contains(e.relatedTarget))fechar()});
+      campo.addEventListener('keydown',function(e){if(e.key==='Escape'&&caixas.style.display!=='none'){e.stopPropagation();fechar()}});
       contasDoPainel().then(function(j){lista=(j&&j.contas)||[];pintaCaixas(false)}).catch(function(){});
     }
     if(g&&i)g.onclick=function(){
@@ -477,10 +482,9 @@ body:not(.vm-bn-on) #banner{display:none}
 body:not(.vm-bn-on) #app{height:calc(100vh - 40px)}
 body:not(.vm-bn-on) #drawer{top:40px}
 #banner{overflow:hidden;animation:vmbn .35s ease}
-.vm-minhas{margin:8px 0 0;max-height:176px;overflow-y:auto}
-.vm-minhas label{font-size:13px;font-weight:600;display:block;margin-bottom:8px}
-.vm-minhas button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;margin-bottom:6px;border:1px solid var(--line-2);border-radius:4px;background:var(--bg);color:var(--text);text-align:left;cursor:pointer}
-.vm-minhas button:hover{border-color:var(--brand);background:var(--hover)}
+.vm-minhas{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;max-height:200px;overflow-y:auto;padding:4px 0;background:var(--menu);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow)}
+.vm-minhas button{display:flex;align-items:center;gap:10px;width:100%;padding:6px 10px;color:var(--text);text-align:left;cursor:pointer}
+.vm-minhas button:hover{background:var(--hover)}
 .vm-minhas .av{width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:600;flex:none}
 .vm-minhas .em{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* o texto de um botão fica sempre numa só linha (Silva, 30/11/2026); nos dois cartões de «Adicionar conta» a margem encolhe para caber */
