@@ -9857,6 +9857,17 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
    flex-wrap: nowrap
 }
 
+/* caixa de selecção junto do e-mail (Silva, 01/12/2026) */
+.vh .vh-mailmarketing table :is(th, td):first-child:not(#x) {
+   width: 1px;
+   padding-left: calc(10px * var(--z, 1));
+   padding-right: 0
+}
+
+.vh .vh-mailmarketing table :is(th, td):nth-child(2):not(#x) {
+   padding-left: calc(8px * var(--z, 1))
+}
+
 /* dentro do painel nunca esqueletos (regra do Silva, 13/10/2026): os blocos a pulsar do Mailmarketing não se mostram */
 .vh .vh-mailmarketing .animate-pulse {
    animation: none !important;
