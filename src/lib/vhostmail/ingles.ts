@@ -112,6 +112,8 @@ export const INGLES: Record<string, string> = {
   'Abre numa janela só dele, sem a barra do navegador, e fica no menu de aplicações.': 'It opens in its own window, without the browser bar, and sits in your applications menu.',
   'Instalar': 'Install',
   'Já está a usar o VhostMail como aplicação': 'You are already using VhostMail as an app',
+  'Já pode programar e-mails.': 'You can now schedule e-mails.',
+  'O VhostMail já está instalado: abra-o pelo menu de aplicações': 'VhostMail is already installed: open it from your apps menu',
 
   'Notificações bloqueadas. Permita-as no cadeado junto ao endereço.': 'Notifications blocked. Allow them via the padlock next to the address.',
   'Já permiti': 'I have allowed them',

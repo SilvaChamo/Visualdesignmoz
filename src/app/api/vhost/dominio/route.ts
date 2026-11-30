@@ -3,6 +3,7 @@ import { X509Certificate } from 'node:crypto';
 import { Resolver } from 'node:dns/promises';
 import { requirePanelBootstrapAccess } from '@/lib/panel-api-auth';
 import { alojamentoVercel } from '@/lib/hospedagem-dns';
+import { emailFora } from '@/lib/email-externo';
 import { executeServerCommand } from '@/lib/server-ssh-exec';
 import { hestiaCall } from '@/lib/hestia-client';
 import * as hestia from '@/lib/hestia-adapter';
@@ -182,7 +183,17 @@ async function dkimDoServidor(conta: string, d: string): Promise<string | null> 
  *  também os domínios registados fora da Dynadot: a zona e os registos fazem-se na Cloudflare e, se os nameservers
  *  públicos não forem os dela, muda-os na Dynadot (quando o domínio está lá) ou diz quais pôr no registador. No fim
  *  confere o DNS público. O que já está certo fica como está, com o proxy que tinha. */
-async function reprocessarDns(conta: string, d: string, srv: LeituraServidor, ligarEmail = false, admin = false) {
+async function reprocessarDns(conta: string, d: string, srv: LeituraServidor, ligarEmail = false, admin = false, decisao?: unknown) {
+  // E-mail gerido fora (Google, Microsoft…): antes de criar ou mudar o que quer que seja, avisa-se e a pessoa escolhe; «só o site»
+  // deixa o e-mail como está (Silva, 30/11/2026)
+  const soSite = decisao === 'so-site';
+  if (!soSite && decisao !== 'continuar' && (ligarEmail || srv.mail[conta]?.[d])) {
+    const fora = await emailFora(d, getServerHost());
+    if (fora) {
+      const siteVercel = (await alojamentoVercelPublico(d)) === true;
+      return NextResponse.json({ erro: 'O e-mail deste domínio é gerido fora deste servidor. Nada foi alterado.', confirmar: { ...fora, siteVercel } }, { status: 409 });
+    }
+  }
   // o administrador vê o erro explícito (que serviço falhou); os outros uma frase genérica, sem nomes de terceiros (Silva, 26/10/2026)
   const pub = (m?: string, quando?: string) => mensagemPublica(m, admin, quando);
   const zona = zonaDe(d);
@@ -215,10 +226,11 @@ async function reprocessarDns(conta: string, d: string, srv: LeituraServidor, li
       itens.push({ nome: rotulo, estado: x.ok ? 'novo' : 'falhou', detalhe: x.ok ? '→ ' + ip : pub(x.error) });
     }
   }
-  let temEmail = !!srv.mail[conta]?.[d];
+  let temEmail = !soSite && !!srv.mail[conta]?.[d];
+  if (soSite) itens.push({ nome: 'E-mail', estado: 'certo', detalhe: 'ficou como está' });
   // Pedido do ecrã de e-mail (Silva, 26/10/2026): o domínio ainda não recebe e-mail aqui — liga-se primeiro (v-add-mail-domain, que
   // gera o DKIM e mexe no DNS: damos-lhe folga) e logo a seguir repõem-se os registos de e-mail, como neste mesmo botão
-  if (!temEmail && ligarEmail) {
+  if (!temEmail && ligarEmail && !soSite) {
     const x = await hestiaCall('v-add-mail-domain', [conta, d], { timeoutMs: 60_000, sshTimeoutMs: 60_000 });
     if (!x.ok) return NextResponse.json({ erro: admin ? 'Não foi possível ligar o e-mail neste domínio: ' + (x.error || 'o servidor recusou') : 'Não foi possível ligar o e-mail neste domínio. Tente de novo; se continuar, contacte o suporte.' }, { status: 502 });
     esquecerLeitura();
@@ -966,7 +978,7 @@ async function tratarPedido(req: NextRequest) {
       return resposta(updateCloudflareDnsRecord(zid, id, zona, { type: tipo as CloudflareRecordInput['type'], name: nome, content: valor, ttl: c.proxied ? 1 : Number(c.ttl) || 1, proxied: c.proxied }), false);
     }
     case 'dns-reprocessar':
-      return reprocessarDns(conta, d, srv, c.ligarEmail === true, r.s.role === 'admin');
+      return reprocessarDns(conta, d, srv, c.ligarEmail === true, r.s.role === 'admin', c.email);
     case 'redir-dominio': {
       const url = linhaLimpa(c.url);
       if (!/^https?:\/\/\S+$/.test(url)) return NextResponse.json({ erro: 'Destino inválido (https://…).' }, { status: 400 });
