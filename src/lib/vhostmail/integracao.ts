@@ -304,6 +304,12 @@ export const INTEGRACAO_JS = String.raw`
     var pi=null,sozinho=false;try{sozinho=window.top===window}catch(e){}
     try{if(VM_CFG&&VM_CFG.conta)document.cookie='vm_conta='+encodeURIComponent(VM_CFG.conta)+';path=/api/vhost;max-age=31536000;SameSite=Lax'}catch(e){}
     function instalada(){try{return window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true}catch(e){return false}}
+    /* Num separador o navegador não diz se a aplicação está instalada: guarda-se quando abre como aplicação ou quando se instala
+       (o armazenamento é o mesmo); se voltar a oferecer a instalação é porque foi desinstalada */
+    function marca(sim){try{if(sim)localStorage.setItem('vm-app-instalada','1');else localStorage.removeItem('vm-app-instalada')}catch(e){}}
+    function jaInstalada(){if(instalada())return true;try{return localStorage.getItem('vm-app-instalada')==='1'}catch(e){return false}}
+    if(instalada())marca(true);
+    var JA='O VhostMail já está instalado: abra-o pelo menu de aplicações';
     function instrucoes(){
       var ua=navigator.userAgent,ios=/iphone|ipad|ipod/i.test(ua),mac=/Macintosh/.test(ua)&&!/Chrome|Edg/.test(ua);
       if(ios)return 'No iPhone ou iPad: toque em Partilhar e depois em «Adicionar ao ecrã principal».';
@@ -325,10 +331,10 @@ export const INTEGRACAO_JS = String.raw`
         try{pi.prompt();pi.userChoice.then(function(r){pi=null;o.remove();if(r&&r.outcome==='accepted')toast('A instalar o VhostMail…')})}catch(e){o.remove();modalInstrucoes()}
       };
     }
-    window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();pi=e;if(sozinho&&/[?&]instalar=1/.test(location.search)&&!instalada())modalInstalar()});
-    window.addEventListener('appinstalled',function(){pi=null;toast('VhostMail instalado: abra-o pelo menu de aplicações')});
-    /* aberto de propósito para instalar e o navegador não ofereceu (já instalado ou sem suporte): diz como se faz */
-    if(sozinho&&/[?&]instalar=1/.test(location.search))setTimeout(function(){if(!pi&&!instalada()&&!document.querySelector('.ov'))modalInstrucoes()},3500);
+    window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();pi=e;marca(false);if(sozinho&&/[?&]instalar=1/.test(location.search)&&!instalada())modalInstalar()});
+    window.addEventListener('appinstalled',function(){pi=null;marca(true);toast('VhostMail instalado: abra-o pelo menu de aplicações')});
+    /* aberto de propósito para instalar e o navegador não ofereceu (já instalado ou sem suporte): diz que já está, ou como se faz */
+    if(sozinho&&/[?&]instalar=1/.test(location.search))setTimeout(function(){if(pi||instalada()||document.querySelector('.ov'))return;if(jaInstalada())toast(JA);else modalInstrucoes()},3500);
     function instalar(){
       var d=document.getElementById('drawer');if(d)d.classList.remove('open');
       if(instalada()){toast('Já está a usar o VhostMail como aplicação');return}
@@ -342,11 +348,12 @@ export const INTEGRACAO_JS = String.raw`
     },true);
     /* pop-up «Novidades» que aparece logo ao entrar: programar e-mails («Saiba mais») e baixar o VhostMail para o computador («Baixar agora») */
     newsPop=function(a){
-      var p=pop('<button class="mx" aria-label="Fechar">'+ic('x')+'</button><h6>'+ic('megaphone')+'Novidades no VhostMail</h6><p>Já pode programar e-mails e baixar o VhostMail para o seu computador.</p><div class="vm-lks"><a data-vmsm>Saiba mais</a><a data-vmbx>Baixar agora</a></div>',a,'whatsnew',{above:true});
+      var ja=jaInstalada(); /* com a aplicação instalada não se volta a convidar a instalá-la */
+      var p=pop('<button class="mx" aria-label="Fechar">'+ic('x')+'</button><h6>'+ic('megaphone')+'Novidades no VhostMail</h6><p>'+(ja?'Já pode programar e-mails.':'Já pode programar e-mails e baixar o VhostMail para o seu computador.')+'</p><div class="vm-lks"><a data-vmsm>Saiba mais</a>'+(ja?'':'<a data-vmbx>Baixar agora</a>')+'</div>',a,'whatsnew',{above:true});
       p.style.left=Math.max(8,a.getBoundingClientRect().left-24)+'px';
       p.querySelector('.mx').onclick=closeFloating;
       p.querySelector('[data-vmsm]').onclick=function(){closeFloating();featuresModal(imapOk)};
-      p.querySelector('[data-vmbx]').onclick=function(){closeFloating();instalar()};
+      var bx=p.querySelector('[data-vmbx]');if(bx)bx.onclick=function(){closeFloating();instalar()};
     };
   })();
   /* a largura da lista de e-mails muda-se arrastando a linha entre a lista e a leitura (duplo clique repõe) */
