@@ -37,16 +37,109 @@ export const CLIENTE_JS = String.raw`
     }catch(e){}
   }
 
-  /* o painel às vezes está ocupado (503): tenta mais duas vezes antes de avisar */
-  function api(acao,d,tent){
+  /* o painel às vezes está ocupado (503): tenta mais duas vezes antes de avisar. Sem «status» no erro = não houve rede */
+  function apiRede(acao,d,tent){
     d=d||{};d.end=END;d.acao=acao;tent=tent||0;
     return fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(d)}).then(function(r){
       return r.json().catch(function(){return {}}).then(function(j){
-        if(r.status===503&&tent<2)return new Promise(function(ok){setTimeout(ok,1500)}).then(function(){return api(acao,d,tent+1)});
-        if(!r.ok)throw new Error(j.erro||'Não foi possível concluir.');
+        if(r.status===503&&tent<2)return new Promise(function(ok){setTimeout(ok,1500)}).then(function(){return apiRede(acao,d,tent+1)});
+        if(!r.ok){var x=new Error(j.erro||'Não foi possível concluir.');x.status=r.status;throw x}
+        SEMREDE=false;
         return j;
       });
     });
+  }
+
+  /* ---- sem ligação: lê-se o que ficou guardado neste aparelho e as acções esperam na fila (regras em offline.ts) ---- */
+  var CHF='vm-fila:'+END,CHP='vm-pastas:'+END,SEMREDE=false,ENVIANDO=false,FAIXA=null;
+  var ESCREVE={marcar:1,mover:1,apagar:1,criarPasta:1,rascunho:1,enviar:1,agendar:1};
+  function semLigacao(){return navigator.onLine===false||SEMREDE}
+  function dic(t){return (C.dic&&C.dic[t])||t}
+  function lerFila(){try{return JSON.parse(localStorage.getItem(CHF)||'[]')}catch(e){return []}}
+  function gravarFila(f){localStorage.setItem(CHF,JSON.stringify(f));faixaRede()}
+  function guarda(acao,d){
+    var maus=d.msg?vmFila.maus(d.msg):[];
+    if(maus.length){
+      if(acao!=='rascunho')return Promise.reject(new Error('Endereço de destinatário inválido.'));
+      d=Object.assign({},d,{msg:Object.assign({},d.msg)});maus.forEach(function(k){d.msg[k]=''});
+    }
+    var op={id:Date.now()+'-'+Math.random().toString(36).slice(2),acao:acao,d:d,rasc:pasta('drafts')};
+    try{gravarFila(vmFila.junta(lerFila(),op))}catch(e){return Promise.reject(new Error('Não há espaço neste aparelho para guardar a mensagem: espere pela ligação.'))}
+    return Promise.resolve({offline:true});
+  }
+  /* os textos das mensagens lidas (as últimas 200) ficam neste aparelho */
+  function chaveCorpo(p,u){return '/vm-corpo/'+encodeURIComponent(END)+'/'+encodeURIComponent(p)+'/'+u}
+  function guardaCorpo(k,r){
+    if(!window.caches)return;
+    caches.open('vm-corpo').then(function(c){
+      return c.put(k,new Response(JSON.stringify(r),{headers:{'Content-Type':'application/json'}})).then(function(){return c.keys()}).then(function(l){return Promise.all(l.slice(0,Math.max(0,l.length-200)).map(function(q){return c.delete(q)}))});
+    }).catch(function(){});
+  }
+  function lerCorpo(k){
+    if(!window.caches)return Promise.resolve(null);
+    return caches.open('vm-corpo').then(function(c){return c.match(k)}).then(function(x){return x?x.json():null}).catch(function(){return null});
+  }
+  function api(acao,d){
+    d=d||{};
+    if(ESCREVE[acao]){
+      /* com acções à espera, as novas entram atrás delas (a ordem conta) */
+      if(navigator.onLine===false||lerFila().length){var g=guarda(acao,d);g.then(sincroniza,function(){});return g}
+      return apiRede(acao,Object.assign({},d)).catch(function(e){
+        if(e.status)throw e;
+        SEMREDE=true;faixaRede();
+        /* um envio interrompido pode já ter saído: não se repete sozinho */
+        if(acao==='enviar'||acao==='agendar')throw new Error('A ligação falhou: veja em Enviado e, se não saiu, tente de novo.');
+        return guarda(acao,d);
+      });
+    }
+    return apiRede(acao,d).then(function(r){
+      if(acao==='pastas'){try{localStorage.setItem(CHP,JSON.stringify(r))}catch(e){}}
+      else if(acao==='lista'&&r.mensagens)r.mensagens=vmFila.aplica(lerFila(),d.pasta,r.mensagens);
+      else if(acao==='ler')guardaCorpo(chaveCorpo(d.pasta,d.uids[0]),r);
+      return r;
+    },function(e){
+      if(e.status)throw e;
+      SEMREDE=true;faixaRede();
+      var falta=new Error('Sem ligação: isto ainda não está guardado neste aparelho.');
+      if(acao==='pastas'){var p=null;try{p=JSON.parse(localStorage.getItem(CHP)||'null')}catch(x){}if(p)return p}
+      if(acao==='lista'){var l=lerCache(d.pasta);if(l)return {mensagens:vmFila.aplica(lerFila(),d.pasta,l)}}
+      if(acao==='ler')return lerCorpo(chaveCorpo(d.pasta,d.uids[0])).then(function(c){
+        if(!c)throw falta;
+        if(!d.naoLida)guarda('marcar',{pasta:d.pasta,uids:d.uids,juntar:['Seen'],tirar:[]});
+        return c;
+      });
+      throw falta;
+    });
+  }
+  /* a faixa vermelha do cimo diz que não há ligação e quantas acções esperam; depois volta ao que era */
+  function faixaRede(){
+    var b=document.getElementById('banner');if(!b||!b.firstChild)return;
+    var n=lerFila().length,sem=semLigacao();
+    if(!sem&&!n){
+      if(FAIXA){b.firstChild.nodeValue=FAIXA.texto;document.body.classList.toggle('vm-bn-on',FAIXA.aberta);document.body.classList.remove('vm-off');FAIXA=null}
+      return;
+    }
+    if(!FAIXA)FAIXA={texto:b.firstChild.nodeValue,aberta:document.body.classList.contains('vm-bn-on')};
+    var t=dic(sem?'Sem ligação: as acções ficam guardadas e sincronizam quando voltar à rede.':'A sincronizar as acções guardadas…');
+    if(n)t+=' ('+n+' '+dic('à espera')+')';
+    b.firstChild.nodeValue=t+' ';
+    document.body.classList.add('vm-bn-on','vm-off');
+  }
+  function sincroniza(){
+    faixaRede();
+    if(ENVIANDO||navigator.onLine===false||!lerFila().length)return;
+    function corre(){
+      ENVIANDO=true;
+      function fim(){ENVIANDO=false;faixaRede()}
+      return vmFila.repete({ler:lerFila,gravar:gravarFila,pedir:apiRede,aviso:function(t){toast(esc(t))}}).then(function(feitas){
+        fim();
+        if(!feitas.length)return;
+        if(!lerFila().length)toast('Sincronizado');
+        recarregar([S.folder,'inbox','sent','drafts','trash'].filter(function(k,i,l){return l.indexOf(k)===i&&k!=='starred'&&(k===S.folder||CARR[k])}));
+      },fim);
+    }
+    /* uma janela de cada vez, para nada sair em dobro */
+    if(navigator.locks)navigator.locks.request(CHF,{ifAvailable:true},function(l){return l?corre():null});else corre();
   }
   function falha(e){toast(esc((e&&e.message)||'Não foi possível concluir.'))}
   function tam(n){return n<1024?n+' B':n<1048576?Math.round(n/1024)+' KB':(n/1048576).toFixed(1)+' MB'}
@@ -126,11 +219,13 @@ export const CLIENTE_JS = String.raw`
       M=M.filter(function(m){return m._p!==p}).concat(novos);
       CHEIA=true;
       return novos;
-    }).catch(function(e){ERRO[k]=e.message||'Não foi possível ler a pasta.';CARR[k]=null;return []}).then(function(n){CARG[k]=false;renderAll();return n});
+    }).catch(function(e){ERRO[k]=e.message||'Não foi possível ler a pasta.';CARR[k]=null;return []}).then(function(n){CARG[k]=false;renderAll();if(k===S.folder)adiantar();return n});
     CARR[k]=pr;
     return pr;
   }
   function recarregar(ks){ks.forEach(function(k){CARR[k]=null;if(k===S.folder||k==='inbox'||CHEIA)carregar(k,true)});refPastas().catch(function(){})}
+
+  var BOTOES=[['b-arch','archive','Arquivar'],['b-del','trash-2','Excluir'],['b-read','mail-open','Marcar como lido'],['b-unread','mail','Marcar como não lido'],['b-star','star','Marcar como favorito'],['b-move','folder-input','Mover para a pasta']];
 
   /* lista: a carregar / erro / favoritos de todas as pastas já abertas */
   var _rl=renderList;
@@ -140,6 +235,9 @@ export const CLIENTE_JS = String.raw`
     else if(S.labelView){['inbox','sent','archive','drafts'].forEach(function(k){if(!TENT[k])carregar(k)})}
     else if(!TENT[S.folder])carregar(S.folder);
     _rl();
+    /* com e-mails seleccionados, os botões deles ficam no cimo da lista, no lugar do nome da pasta (Silva, 30/11/2026) */
+    var n=S.checked.size,tt=n&&($('#list .lhead .rhead')||$('#list .lhead .ttl'));
+    if(tt)tt.outerHTML='<div class="bulk"><span class="n">'+n+'</span>'+BOTOES.map(function(b){return '<button data-act="'+b[0]+'" data-tip="'+b[2]+'" aria-label="'+b[2]+'">'+ic(b[1])+'</button>'}).join('')+'</div>';
     var vazio=$('#list .empty');
     if(vazio&&ERRO[S.folder]){
       vazio.innerHTML='<span>'+esc(ERRO[S.folder])+'<br><button class="btn p" data-vm="retry" style="margin-top:12px">Tentar de novo</button></span>';
@@ -175,7 +273,7 @@ export const CLIENTE_JS = String.raw`
     var x=m._cor,miolo=x.html||('<pre>'+String(x.texto||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</pre>');
     if(m._mostrarTrad&&m._trad)miolo='<div class="vmt">Traduzido automaticamente para português</div><pre>'+String(m._trad.texto||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</pre>';
     var doc='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: https: http:; style-src \'unsafe-inline\'"><base target="_blank">'+
-      '<style>html{background:#fff;color:#222}body{margin:0;font:14px/1.55 -apple-system,system-ui,Segoe UI,sans-serif;word-wrap:break-word}img{max-width:100%;height:auto}pre{white-space:pre-wrap;font:inherit;margin:0}blockquote{margin:0 0 0 8px;padding-left:10px;border-left:3px solid #ddd}a{color:#c01825}.vmt{font-size:12px;color:#777;margin:0 0 10px;padding-bottom:8px;border-bottom:1px dashed #ddd}</style>'+miolo;
+      '<style>html{background:#fff;color:#222}body{margin:0;font:'+(innerWidth<=430?13:innerWidth<1500?13.5:14)+'px/1.55 -apple-system,system-ui,Segoe UI,sans-serif;word-wrap:break-word}img{max-width:100%;height:auto}pre{white-space:pre-wrap;font:inherit;margin:0}blockquote{margin:0 0 0 8px;padding-left:10px;border-left:3px solid #ddd}a{color:#c01825}.vmt{font-size:12px;color:#777;margin:0 0 10px;padding-bottom:8px;border-bottom:1px dashed #ddd}</style>'+miolo;
     return '<iframe class="vm-corpo" sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin" referrerpolicy="no-referrer" srcdoc="'+attr(doc)+'" onload="vmAjusta(this)" style="width:100%;border:0;display:block;height:140px;border-radius:4px;background:#fff"></iframe>';
   }
   var _mc=msgCard;
@@ -185,25 +283,44 @@ export const CLIENTE_JS = String.raw`
     var h=_mc(m);m.date=d0;m.att=a0;
     return h.replace(/<div class="mbody">[\s\S]*?<\/div>(?=\s*(?:<div class="mfiles">|<div class="mfoot">))/,function(){return '<div class="mbody vm-real">'+corpoHTML(m)+'</div>'});
   };
-  function abrirCorpo(m){
-    if(m._cor||!m._u||m._pedido)return;
+  /* «calada» = leitura de antemão: não marca como lida nem redesenha a lista. Devolve uma promessa (verdadeiro se leu) */
+  function abrirCorpo(m,calada){
+    if(m._cor||!m._u||m._pedido)return Promise.resolve(false);
     m._pedido=true;
-    api('ler',{pasta:m._p,uids:[m._u]}).then(function(r){
-      m._cor=r;m._pedido=false;
+    var pedida=m;
+    return api('ler',{pasta:m._p,uids:[m._u],naoLida:!!calada}).then(function(r){
+      /* a lista pode ter chegado de novo entretanto: o texto vai para a mensagem que lá está agora (ficava «A carregar…») */
+      pedida._pedido=false;m=get(pedida.id)||pedida;
+      m._cor=r;
       m.att=(r.anexos||[]).map(function(a){return {n:a.nome,s:tam(a.tam),i:a.i}});
       m._para=r.para;m._cc=r.cc;m._mid=r.mid;m._ref=r.ref;m.to=r.para||m.to;
       m.prev=m.prev||String(r.texto||'').replace(/\s+/g,' ').slice(0,160);
-      if(S.sel===m.id)renderRead();renderList();
-      if(m.f==='drafts'&&m._abrirRascunho){m._abrirRascunho=false;RASC={p:m._p,u:m._u};ANEX=[];openCompose({to:r.para||'',subj:m.subj==='(sem assunto)'?'':m.subj,body:r.html||String(r.texto||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\n/g,'<br>')})}
-      refPastas().catch(function(){});
-    }).catch(function(e){m._pedido=false;m._erro=e.message||'Não foi possível abrir a mensagem.';if(S.sel===m.id)renderRead()});
+      if(S.sel===m.id)renderRead();if(!calada)renderList();
+      if(m.f==='drafts'&&pedida._abrirRascunho){pedida._abrirRascunho=false;RASC={p:m._p,u:m._u};ANEX=[];openCompose({to:r.para||'',subj:m.subj==='(sem assunto)'?'':m.subj,body:r.html||String(r.texto||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\n/g,'<br>')})}
+      if(!calada)refPastas().catch(function(){});
+      return true;
+    }).catch(function(e){pedida._pedido=false;m=get(pedida.id)||pedida;if(!calada||S.sel===m.id){m._erro=e.message||'Não foi possível abrir a mensagem.';if(S.sel===m.id)renderRead()}return false});
+  }
+  /* para a mensagem abrir logo: o texto das 8 primeiras da pasta lê-se de antemão, uma de cada vez; à primeira falha pára */
+  var ADIANTA=false;
+  function adiantar(){
+    if(ADIANTA||document.hidden)return;
+    var quantas=window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches?30:8; /* instalada: mais textos à mão para quando não houver rede */
+    var m=visible().slice(0,quantas).filter(function(x){return x._u&&x.f!=='drafts'&&!x._cor&&!x._pedido&&!x._erro})[0];
+    if(!m)return;
+    ADIANTA=true;
+    abrirCorpo(m,true).then(function(leu){ADIANTA=false;if(leu)adiantar()});
   }
   var _om=openMail;
   openMail=function(id){
-    var m=get(id);
+    var m=get(id),nova=m&&m.unread;
     if(m&&m._u&&m.f==='drafts'){m._abrirRascunho=true;m.unread=false;abrirCorpo(m);S.sel=null;renderAll();return}
     _om(id);
-    if(m&&m._u){m._erro='';abrirCorpo(m)}
+    if(m&&m._u){
+      m._erro='';
+      if(nova&&(m._cor||m._pedido))marcaLida([m.id],true); /* o texto veio (ou vem) sem marcar como lida */
+      abrirCorpo(m);
+    }
   };
 
   /* ---- traduzir a mensagem para português (botão ao lado de «Resumo com IA») ---- */
@@ -261,6 +378,7 @@ export const CLIENTE_JS = String.raw`
 
   /* ---- anexos: descarregar ---- */
   function descarregar(m,i){
+    if(semLigacao()){toast('Sem ligação: os anexos só se descarregam com rede');return}
     var a=document.createElement('a');
     a.href=API+'?end='+encodeURIComponent(END)+'&pasta='+encodeURIComponent(m._p)+'&uid='+m._u+'&i='+i;
     a.download='';document.body.appendChild(a);a.click();a.remove();
@@ -295,7 +413,7 @@ export const CLIENTE_JS = String.raw`
     S.checked.clear();renderAll();toast(msg);
     var origens=Object.keys(g).map(chave);
     Object.keys(g).forEach(function(p){
-      api('mover',{pasta:p,destino:destino,uids:g[p]}).then(function(){recarregar(origens.concat([k]))}).catch(function(e){falha(e);recarregar(origens.concat([k]))});
+      api('mover',{pasta:p,destino:destino,uids:g[p]}).then(function(r){if(!r.offline)recarregar(origens.concat([k]))}).catch(function(e){falha(e);recarregar(origens.concat([k]))});
     });
   };
   del=function(ids){
@@ -311,7 +429,7 @@ export const CLIENTE_JS = String.raw`
     moveTo(ids,'trash',ids.length>1?ids.length+' conversas movidas para a Lixeira':'Conversa movida para a Lixeira');
   };
   bulk=function(a){
-    var ids=[].concat([].slice.call(S.checked));if(!ids.length)return;
+    var ids=Array.from(S.checked);if(!ids.length)return; /* S.checked é um Set: o slice devolvia sempre uma lista vazia */
     if(a==='b-arch')archive(ids);else if(a==='b-del')del(ids);
     else if(a==='b-read'||a==='b-unread'){S.checked.clear();marcaLida(ids,a==='b-read');renderAll()}
     else if(a==='b-star'){S.checked.clear();marcaEstrela(ids,true);renderAll()}
@@ -320,7 +438,7 @@ export const CLIENTE_JS = String.raw`
   function criarPasta(nome){
     nome=String(nome||'').trim().replace(/[\/\\"\u0000-\u001f]/g,'').slice(0,60);
     if(!nome)return;
-    api('criarPasta',{nome:nome}).then(function(){toast('Pasta “'+esc(nome)+'” criada');return refPastas()}).catch(falha);
+    api('criarPasta',{nome:nome}).then(function(r){toast(r.offline?'A pasta é criada quando sincronizar':'Pasta “'+esc(nome)+'” criada');return refPastas()}).catch(falha);
   }
   doNf=function(ok){var v=($('#nfi')||{}).value;if(ok&&v&&v.trim())criarPasta(v);renderSide()};
   folderDialog=function(){
@@ -370,6 +488,8 @@ export const CLIENTE_JS = String.raw`
   /* itens dos menus que mexiam só em dados de exemplo */
   var _menu=menu;
   menu=function(items,anchor,o){
+    /* «Mover para a pasta» dos seleccionados: o «Spam» dali move os seleccionados, não a mensagem aberta */
+    if(anchor&&anchor.dataset&&anchor.dataset.act==='b-move')return _menu(items,anchor,o);
     var m=get(S.sel);
     function ajusta(l){
       return l.map(function(it){
@@ -509,10 +629,10 @@ export const CLIENTE_JS = String.raw`
     toast(prog?'A programar…':'A enviar…');
     var dados={msg:msg,pastaEnviados:pasta('sent'),apagarRascunho:rasc?{pasta:rasc.p,uid:rasc.u}:undefined};
     if(prog)dados.quando=quando.ts;
-    api(prog?'agendar':'enviar',dados).then(function(){
+    api(prog?'agendar':'enviar',dados).then(function(r){
       if(ctx==='compose'){$('#compose').className='hidden';var ov=$('#cmpov');if(ov)ov.remove()}else{S.reply=null}
-      ANEX=[];RASC=null;renderAll();toast(prog?'E-mail programado para '+esc(quando.txt):'E-mail enviado');
-      recarregar([prog?'sched':'sent'].concat(rasc?['drafts']:[]));
+      ANEX=[];RASC=null;renderAll();toast(r.offline?'Guardado: o e-mail é enviado quando sincronizar':prog?'E-mail programado para '+esc(quando.txt):'E-mail enviado');
+      if(!r.offline)recarregar([prog?'sched':'sent'].concat(rasc?['drafts']:[]));
     }).catch(function(e){if(botao)botao.disabled=false;falha(e)});
   };
   /* enviar mais tarde: horas prontas ou data e hora à escolha; a mensagem fica em Programado e sai à hora marcada */
@@ -546,7 +666,9 @@ export const CLIENTE_JS = String.raw`
     var rasc=RASC;RASC=null;var anexos=ANEX;ANEX=[];
     if(guardar&&(assunto||texto||para||anexos.length)){
       api('rascunho',{msg:{nome:'',para:para||'',assunto:assunto||'',texto:texto||'',html:html,anexos:anexos.map(function(a){return {nome:a.nome,tipo:a.tipo,b64:a.b64}})},pastaRascunhos:pasta('drafts'),apagarRascunho:rasc?{pasta:rasc.p,uid:rasc.u}:undefined})
-        .then(function(){toast('Rascunho guardado');recarregar(['drafts'])}).catch(falha);
+        .then(function(r){toast(r.offline?'Rascunho guardado neste aparelho':'Rascunho guardado');if(!r.offline)recarregar(['drafts'])})
+        /* não se conseguiu guardar: a mensagem volta a abrir, para o texto não se perder */
+        .catch(function(e){falha(e);openCompose({to:para||'',subj:assunto||'',body:html});ANEX=anexos;RASC=rasc;pintaAnexos()});
     }else if(rasc){recarregar(['drafts'])}
   };
 
@@ -622,13 +744,20 @@ export const CLIENTE_JS = String.raw`
   }
   function huella(){
     var m=S.sel&&get(S.sel);if(!m)return '';
-    return [m.id,!!m._cor,m._erro||'',m.star,m.unread,m.pin,(m.labels||[]).join(','),(m.att||[]).length,!!m._mostrarTrad,!!m._tradBusy,S.reply?S.reply.type+(S.reply.saved?'s':''):'',S.summary&&S.summary[m.id]?1:0,S.checked.size,S.folder].join('|');
+    return [m.id,!!m._cor,m._erro||'',m.star,m.unread,m.pin,(m.labels||[]).join(','),(m.att||[]).length,!!m._mostrarTrad,!!m._tradBusy,S.reply?S.reply.type+(S.reply.saved?'s':''):'',S.summary&&S.summary[m.id]?1:0,S.folder].join('|');
   }
-  var _rrG=renderRead;
+  var _rrG=renderRead,ANT=0;
   renderRead=function(){
+    /* marcar ou desmarcar caixas não refaz o e-mail que se está a ler */
+    var n=S.checked.size,soCaixas=!!(n||ANT);ANT=n;
     var h=huella();
-    if(FUNDO&&h&&h===HR&&document.querySelector('#read .rscroll'))return;
-    HR=h;_rrG.apply(this,arguments);
+    if((FUNDO||soCaixas)&&h&&h===HR&&document.querySelector('#read .rscroll'))return;
+    HR=h;
+    /* por cima da leitura ficam só as opções do e-mail aberto: com um aberto, os seleccionados não o tapam */
+    if(n&&S.sel&&get(S.sel)){var c=S.checked;S.checked=new Set();try{_rrG.apply(this,arguments)}finally{S.checked=c}return}
+    _rrG.apply(this,arguments);
+    var barra=n&&$('#read .bulkpane')&&$('#read .rtool');
+    if(barra)barra.innerHTML='';
   };
 
   /* ---- e-mails novos: de 45 em 45 s e ao voltar à janela; avisa e toca ---- */
@@ -731,6 +860,19 @@ export const CLIENTE_JS = String.raw`
       if(nv.anexo&&nv.anexo.b64){ANEX.push({nome:nv.anexo.nome,tipo:nv.anexo.tipo,tam:Math.round(nv.anexo.b64.length*3/4),b64:nv.anexo.b64});pintaAnexos()}
     }
   }catch(er){}
+  /* sem ligação: aviso, envio do que ficou à espera quando a rede volta e a página guardada para a aplicação abrir sem rede */
+  window.addEventListener('online',function(){SEMREDE=false;sincroniza();recarregar([S.folder==='starred'?'inbox':S.folder])});
+  window.addEventListener('offline',faixaRede);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)sincroniza()});
+  setInterval(sincroniza,30000);
+  sincroniza();
+  if(window.caches&&window.top===window&&navigator.onLine!==false)caches.open('vhostmail-pagina').then(function(c){
+    return fetch(location.href,{credentials:'same-origin'}).then(function(r){
+      if(!r.ok||r.redirected)return;
+      if(/[?&]app=1/.test(location.search))c.put('/api/vhost/vhostmail?ultima=1',r.clone());
+      return c.put(location.href,r);
+    });
+  }).catch(function(){});
   /* a caixa de entrada e a lista de pastas pedem-se ao mesmo tempo (antes uma esperava pela outra) */
   var pp=refPastas();
   if(S.folder==='inbox')carregar('inbox');
@@ -777,8 +919,49 @@ export const CLIENTE_CSS = String.raw`
 body.vm-rz{cursor:col-resize;user-select:none}
 body.vm-rz iframe{pointer-events:none}
 #list{width:var(--vm-lw,351px)}
+/* botões dos seleccionados no cimo da lista: encolhem para caber na lista estreita */
+.lhead .bulk{flex:1;min-width:0;gap:2px}
+.lhead .bulk button{flex:0 1 30px;min-width:0}
+/* telemóvel e tablet: a lista ocupa o espaço que há (a largura de 351px empurrava-a para fora do ecrã) */
+@media (max-width:900px){#list{width:auto;min-width:0}#vmrz{display:none}}
 /* favorito, ponto de não lido e caixa de seleção: cada um no seu sítio, sem se tocarem */
 .it .cb{top:16px}
 .it .star{top:40px;left:10px}
 .it .dot{top:62px;left:15px}
+/* a faixa do «sem ligação»: sem botões e a toda a largura */
+body.vm-off #banner{height:auto;min-height:40px;padding:6px 12px;text-align:center;line-height:1.3}
+body.vm-off #banner button{display:none}
+/* a selecção na lista é a direito, sem cantos redondos */
+.it.sel,.it.chk{border-radius:0}
+/* «Resumo com IA» e «Traduzir» por baixo do título: ao lado apertavam-no em várias linhas */
+@media (min-width:901px){
+  .rtitle{flex-wrap:wrap;gap:6px 16px}
+  .rtitle h1{flex:0 0 100%;overflow-wrap:anywhere}
+  .rtitle h1+.ai{margin-left:-8px}
+}
+/* ecrãs abaixo de 13 polegadas: a letra dos e-mails desce com o tamanho do aparelho (computador pequeno, tablet, telemóvel) */
+@media (max-width:1499px){
+  .it .from{font-size:14px}
+  .it .subj,.it .prev{font-size:13px}
+  .it .meta{font-size:11.5px}
+  .it .dot{top:59px}
+  .rtitle h1{font-size:20px}
+  .mbody{font-size:14px}
+}
+@media (max-width:900px){
+  .it .from{font-size:13.5px}
+  .it .subj,.it .prev{font-size:12.5px}
+  .it .meta{font-size:11px}
+  .it .dot{top:58px}
+  .rtitle h1{font-size:16px}
+  .mbody,.mbody.vm-real{font-size:13.5px}
+}
+@media (max-width:430px){
+  .it .from{font-size:13px}
+  .it .subj,.it .prev{font-size:12px}
+  .it .meta{font-size:10.5px}
+  .it .dot{top:56px}
+  .rtitle h1{font-size:15px}
+  .mbody,.mbody.vm-real{font-size:13px}
+}
 `;

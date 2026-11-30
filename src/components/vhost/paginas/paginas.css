@@ -16400,3 +16400,11 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
    border-radius: 50%;
    background: var(--red)
 }
+
+/* Ecrãs grandes (acima de 17 polegadas): os submenus da barra lateral levam um pouco mais de espaço na vertical (Silva, 30/11/2026) */
+@media (min-width: 1600px) {
+   .vh .side .items a:not(#x) {
+      padding-top: calc(4px * var(--z, 1));
+      padding-bottom: calc(4px * var(--z, 1))
+   }
+}

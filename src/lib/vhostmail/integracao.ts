@@ -308,7 +308,7 @@ export const INTEGRACAO_JS = String.raw`
       return 'No Chrome ou no Edge: clique no ícone de instalar, ao lado do endereço, ou no menu ⋮ › «Instalar VhostMail».';
     }
     function dialogo(corpo,botoes){
-      var o=modal('<h3>Instalar o VhostMail no computador</h3><p>Abre numa janela só dele, sem a barra do navegador, e fica no menu de aplicações.</p>'+corpo+'<div class="fbtns" style="margin-top:16px"><button class="btn g" data-c>Fechar</button>'+botoes+'</div>');
+      var o=modal('<h3>Instalar o VhostMail no computador</h3><p>Abre numa janela só dele, sem a barra do navegador, e fica no menu de aplicações.</p>'+corpo+'<div class="fbtns" style="margin-top:16px"><button class="btn g" data-c>Fechar</button>'+botoes+'</div>','fm');
       var c=o.querySelector('[data-c]');if(c)c.onclick=function(){o.remove()};
       return o;
     }

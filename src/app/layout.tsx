@@ -99,7 +99,7 @@ export default function RootLayout({
         {process.env.NODE_ENV === 'development' && (
           <script
             dangerouslySetInnerHTML={{
-              __html: `try{if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister()})})}if(window.caches){caches.keys().then(function(k){k.forEach(function(n){caches.delete(n)})})}}catch(e){}`,
+              __html: `try{if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){if(x.scope.indexOf('/api/vhost/vhostmail')<0)x.unregister()})})}if(window.caches){caches.keys().then(function(k){k.forEach(function(n){if(n!=='vm-corpo'&&n!=='vhostmail-pagina')caches.delete(n)})})}}catch(e){}`,
             }}
           />
         )}
