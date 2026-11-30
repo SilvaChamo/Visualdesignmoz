@@ -152,8 +152,18 @@ export const DEFINICOES_JS = String.raw`
   }
   var _def=openSettings;
   openSettings=function(k){_def(k);melhora(k||'account')};
+  /* o que ainda não existe no servidor deixa de dizer que foi feito */
+  var POR_FAZER='[data-act="2fa"],[data-act=sessions],[data-act=newrule],[data-act=impc],[data-act=reqaccess],[data-act=default],[data-act=grp-on]';
+  /* as conversas ainda não se agrupam: o menu mostra o que acontece (uma a uma) */
+  S.group=false;
+  function para(e){e.stopImmediatePropagation();e.preventDefault()}
   window.addEventListener('click',function(e){
-    if(e.target&&e.target.closest&&e.target.closest('[data-act=chpass]')){e.stopImmediatePropagation();e.preventDefault();mudarSenha()}
+    var t=e.target;if(!t||!t.closest)return;
+    if(t.closest('[data-act=chpass]')){para(e);mudarSenha();return}
+    if(t.closest(POR_FAZER)||(S.settings==='security'&&t.closest('#settings .toggle[data-tg]'))){para(e);toast('Ainda não disponível.')}
+  },true);
+  window.addEventListener('change',function(e){
+    if(e.target&&e.target.matches&&e.target.matches('[data-csv]')){e.stopImmediatePropagation();e.target.value='';toast('Ainda não disponível.')}
   },true);
 })();
 `;

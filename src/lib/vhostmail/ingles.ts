@@ -662,6 +662,7 @@ export const INGLES: Record<string, string> = {
   'organize a caixa de entrada': 'organise the inbox',
   'para os fins de semana ou para quaisquer dias de folga.': 'for weekends or any days off.',
   // definições que passam a funcionar (senha, encaminhamento, férias)
+  'Ainda não disponível.': 'Not available yet.',
   'Para mudar esta definição, abra o painel e inicie sessão.': 'To change this setting, open the panel and sign in.',
   'Esta sessão não gere o domínio desta caixa.': 'This session does not manage this mailbox’s domain.',
   'Esta caixa não foi encontrada no servidor.': 'This mailbox was not found on the server.',
