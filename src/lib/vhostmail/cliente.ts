@@ -132,6 +132,8 @@ export const CLIENTE_JS = String.raw`
   }
   function recarregar(ks){ks.forEach(function(k){CARR[k]=null;if(k===S.folder||k==='inbox'||CHEIA)carregar(k,true)});refPastas().catch(function(){})}
 
+  var BOTOES=[['b-arch','archive','Arquivar'],['b-del','trash-2','Excluir'],['b-read','mail-open','Marcar como lido'],['b-unread','mail','Marcar como não lido'],['b-star','star','Marcar como favorito'],['b-move','folder-input','Mover para a pasta']];
+
   /* lista: a carregar / erro / favoritos de todas as pastas já abertas */
   var _rl=renderList;
   renderList=function(){
@@ -140,6 +142,9 @@ export const CLIENTE_JS = String.raw`
     else if(S.labelView){['inbox','sent','archive','drafts'].forEach(function(k){if(!TENT[k])carregar(k)})}
     else if(!TENT[S.folder])carregar(S.folder);
     _rl();
+    /* com e-mails seleccionados, os botões deles ficam no cimo da lista, no lugar do nome da pasta (Silva, 30/11/2026) */
+    var n=S.checked.size,tt=n&&($('#list .lhead .rhead')||$('#list .lhead .ttl'));
+    if(tt)tt.outerHTML='<div class="bulk"><span class="n">'+n+'</span>'+BOTOES.map(function(b){return '<button data-act="'+b[0]+'" data-tip="'+b[2]+'" aria-label="'+b[2]+'">'+ic(b[1])+'</button>'}).join('')+'</div>';
     var vazio=$('#list .empty');
     if(vazio&&ERRO[S.folder]){
       vazio.innerHTML='<span>'+esc(ERRO[S.folder])+'<br><button class="btn p" data-vm="retry" style="margin-top:12px">Tentar de novo</button></span>';
@@ -624,13 +629,20 @@ export const CLIENTE_JS = String.raw`
   }
   function huella(){
     var m=S.sel&&get(S.sel);if(!m)return '';
-    return [m.id,!!m._cor,m._erro||'',m.star,m.unread,m.pin,(m.labels||[]).join(','),(m.att||[]).length,!!m._mostrarTrad,!!m._tradBusy,S.reply?S.reply.type+(S.reply.saved?'s':''):'',S.summary&&S.summary[m.id]?1:0,S.checked.size,S.folder].join('|');
+    return [m.id,!!m._cor,m._erro||'',m.star,m.unread,m.pin,(m.labels||[]).join(','),(m.att||[]).length,!!m._mostrarTrad,!!m._tradBusy,S.reply?S.reply.type+(S.reply.saved?'s':''):'',S.summary&&S.summary[m.id]?1:0,S.folder].join('|');
   }
-  var _rrG=renderRead;
+  var _rrG=renderRead,ANT=0;
   renderRead=function(){
+    /* marcar ou desmarcar caixas não refaz o e-mail que se está a ler */
+    var n=S.checked.size,soCaixas=!!(n||ANT);ANT=n;
     var h=huella();
-    if(FUNDO&&h&&h===HR&&document.querySelector('#read .rscroll'))return;
-    HR=h;_rrG.apply(this,arguments);
+    if((FUNDO||soCaixas)&&h&&h===HR&&document.querySelector('#read .rscroll'))return;
+    HR=h;
+    /* por cima da leitura ficam só as opções do e-mail aberto: com um aberto, os seleccionados não o tapam */
+    if(n&&S.sel&&get(S.sel)){var c=S.checked;S.checked=new Set();try{_rrG.apply(this,arguments)}finally{S.checked=c}return}
+    _rrG.apply(this,arguments);
+    var barra=n&&$('#read .bulkpane')&&$('#read .rtool');
+    if(barra)barra.innerHTML='';
   };
 
   /* ---- e-mails novos: de 45 em 45 s e ao voltar à janela; avisa e toca ---- */
@@ -779,6 +791,9 @@ export const CLIENTE_CSS = String.raw`
 body.vm-rz{cursor:col-resize;user-select:none}
 body.vm-rz iframe{pointer-events:none}
 #list{width:var(--vm-lw,351px)}
+/* botões dos seleccionados no cimo da lista: encolhem para caber na lista estreita */
+.lhead .bulk{flex:1;min-width:0;gap:2px}
+.lhead .bulk button{flex:0 1 30px;min-width:0}
 /* favorito, ponto de não lido e caixa de seleção: cada um no seu sítio, sem se tocarem */
 .it .cb{top:16px}
 .it .star{top:40px;left:10px}
