@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requirePanelBootstrapAccess } from '@/lib/panel-api-auth';
+import { acessoCorreio } from '@/lib/vhostmail/app-sessao';
 import { executeServerCommand } from '@/lib/server-ssh-exec';
 import { CAIXA_PY } from '@/lib/vhostmail/servidor';
-import { podeVer, type Sessao } from '@/lib/vhostmail/acesso';
+import { contaDaCaixa, EMAIL_RE, podeVer, type Sessao } from '@/lib/vhostmail/acesso';
+import { iniciarMigracao } from '@/lib/migracao-email';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * /api/vhost/vhostmail/caixa — o VhostMail a ler e a mexer na caixa de correio REAL da conta que está aberta.
- * POST { end: 'caixa@dominio', acao, … }   pastas | lista | ler | original | marcar | mover | apagar | criarPasta | enviar | agendar | rascunho
+ * POST { end: 'caixa@dominio', acao, … }   pastas | lista | ler | original | marcar | mover | apagar | criarPasta | enviar | agendar | rascunho | gmail
  * GET  ?end=&pasta=&uid=&i=                 descarrega um anexo
  * Só vê a caixa quem tem esse domínio de e-mail no seu painel (a mesma regra do menu E-mail); o resto (ler, mover,
  * enviar…) corre no servidor com o doveadm/exim, sem palavra-passe da caixa (programa em src/lib/vhostmail/servidor.ts).
@@ -20,10 +21,10 @@ const JSON_MAX = 8 * 1024 * 1024;
 /** o comando que vai por SSH tem um limite (~128 KB): acima disto, os argumentos seguem em pedaços para um ficheiro temporário */
 const PEDACO = 90_000;
 const SO_LEITURA = new Set(['pastas', 'lista', 'ler', 'original']);
-const ACOES = new Set(['pastas', 'lista', 'ler', 'original', 'marcar', 'mover', 'apagar', 'criarPasta', 'enviar', 'agendar', 'rascunho']);
+const ACOES = new Set(['pastas', 'lista', 'ler', 'original', 'marcar', 'mover', 'apagar', 'criarPasta', 'enviar', 'agendar', 'rascunho', 'gmail']);
 
 async function sessao(): Promise<{ s: Sessao } | { erro: NextResponse }> {
-  const auth = await requirePanelBootstrapAccess();
+  const auth = await acessoCorreio();
   if ('error' in auth) return { erro: NextResponse.json({ erro: 'Inicie sessão no painel.' }, { status: auth.error.status }) };
   return { s: { userId: auth.user.id, email: auth.user.email || '', role: auth.user.role } };
 }
@@ -56,6 +57,26 @@ async function correr(args: Record<string, unknown>): Promise<{ ok: boolean; r?:
 
 const semCache = { headers: { 'Cache-Control': 'no-store' } };
 
+/** «Traga o Gmail»: copia as mensagens do Gmail para a caixa aberta, em segundo plano. O servidor de origem é sempre o do
+ *  Gmail (quem pede não o escolhe) e as duas palavras-passe só servem para esta cópia. */
+async function trazerGmail(s: Sessao, end: string, b: Record<string, unknown>) {
+  const recusa = (erro: string, status = 400) => NextResponse.json({ erro }, { status, ...semCache });
+  const gmail = String(b.gmail || '').trim().toLowerCase();
+  // o Google mostra a senha de aplicação em quatro grupos: os espaços não fazem parte dela
+  const senha = String(b.senhaGmail || '').replace(/\s+/g, '');
+  const senhaLocal = String(b.senha || '');
+  if (gmail.length > 200 || !EMAIL_RE.test(gmail)) return recusa('Escreva o endereço do Gmail.');
+  if (!senha || !senhaLocal || /[\r\n]/.test(senhaLocal)) return recusa('Escreva as duas palavras-passe.');
+  try {
+    const c = await contaDaCaixa(s, end);
+    if (!c) return recusa('Essa caixa não é desta conta.', 403);
+    const id = await iniciarMigracao(c.conta, c.dominio, { tipo: 'importar', local: c.nome, senhaLocal, host: 'imap.gmail.com', user: gmail, senha });
+    return NextResponse.json({ id, conta: c.conta, dominio: c.dominio }, semCache);
+  } catch {
+    return recusa('Não foi possível começar a cópia. Tente outra vez.', 502);
+  }
+}
+
 export async function POST(req: NextRequest) {
   const r = await sessao();
   if ('erro' in r) return r.erro;
@@ -74,6 +95,8 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ erro: 'O painel está ocupado. Tente outra vez dentro de instantes.' }, { status: 503 });
   }
+
+  if (acao === 'gmail') return trazerGmail(r.s, end, b);
 
   // só se passa ao servidor o que cada acção usa, validado
   const args: Record<string, unknown> = { acao, user: end };

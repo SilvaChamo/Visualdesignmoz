@@ -16,6 +16,7 @@ import { DataTable, Frm, Row, Senha, Switch, Tabs } from './componentes';
 import { Confirmar } from './pacotes';
 import { EditarDadosModal } from './cliente-dados';
 import { FORMATOS_DATA, dataDe, dataSo, exemploData, gravarFormatoData } from '../datas';
+import { retirarAplicacoesDeCorreio } from '@/lib/vhostmail/app-retirar';
 
 // ---------- Peças comuns ----------
 /** Ao "entrar como" outra conta, as páginas por pessoa (Perfil, Mensagens, Suporte) mostram os dados do cliente dono
@@ -762,6 +763,8 @@ function PerfilSessoes() {
                     vh.toast(error.message);
                     return;
                   }
+                  // também as aplicações VhostMail instaladas noutros aparelhos
+                  await retirarAplicacoesDeCorreio();
                   try {
                     const resposta = await fetch('/api/vhost/presenca', {
                       method: 'DELETE',

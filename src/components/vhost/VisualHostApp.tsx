@@ -23,7 +23,7 @@ import { MenuExtraModal, MoreMenuModal } from './modals';
 import { SCREENS, denyScreen, placeholder, type Screen } from './screens';
 import { PesquisaNaPagina } from './pesquisa-pagina';
 import { useTituloAjustado } from './titulo-ajustado';
-import { PANEL_INACTIVITY_MS, SAIR_POR_INATIVIDADE_ATIVO } from '@/lib/session-inactivity';
+import { LAST_ACTIVITY_STORAGE_KEY, PANEL_INACTIVITY_MS, SAIR_POR_INATIVIDADE_ATIVO } from '@/lib/session-inactivity';
 import { BarraTopo, EsperaPagina, atividadeComeca, instalarContador, type Espera } from './carga';
 import { BarrasDa } from './carregador-da';
 import { ClientSidePanel } from '@/components/vhost/comuns/ClientProductsHub';
@@ -798,17 +798,18 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
   }, []);
 
   // Limpeza comum ao terminar a sessão, seja por "Sair" ou por inactividade.
-  const limparSessao = useCallback(async () => {
+  const limparSessao = useCallback(async (onde?: 'so-este') => {
     apagarCache();
     guardarEntrarComo('', []);
     esquecerTemas();
     tirarEntrada();
     try {
-      // o correio guardado para o VhostMail sem ligação sai deste aparelho (as acções por enviar ficam para a próxima entrada)
-      await Promise.all(['vm-corpo', 'vhostmail-pagina'].map((n) => caches.delete(n)));
+      // o correio guardado para o VhostMail sem ligação sai deste aparelho (as acções por enviar ficam para a próxima entrada).
+      // Com a aplicação instalada fica: o painel não mexe nela (Silva, 30/11/2026)
+      if (localStorage.getItem('vm-app-instalada') !== '1') await Promise.all(['vm-corpo', 'vhostmail-pagina'].map((n) => caches.delete(n)));
     } catch {}
     try {
-      await auth.signOut();
+      await auth.signOut(onde);
     } catch {}
   }, []);
 
@@ -823,7 +824,7 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
   // 24/10/2026: "ao ser desalogado por inactividade volta para o login do painel"; o Sair é que vai para o login do site).
   const irParaEntradaDoPainel = useCallback(
     async (caminho = '') => {
-      await limparSessao();
+      await limparSessao('so-este');
       window.location.assign(BASE + (caminho && caminho !== '/' ? caminho : ''));
     },
     [limparSessao],
@@ -1388,12 +1389,12 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
   // Cores do tema escolhido, com as cores mudadas à mão nesse tema (ou as que estão a ser editadas), e cantos
   const over = st.themePreview || st.themeOver[st.colorPreset];
   // Sessão: nunca pede para entrar enquanto se mexe no painel (os pedidos /api/vhost renovam-na — src/proxy.ts); ao fim
-  // de 30 minutos sem tocar em nada (em nenhum separador; Silva, 26/10/2026), termina a sessão e volta à entrada do painel
+  // de 45 minutos sem tocar em nada (em nenhum separador; Silva, 26/10 e 30/11/2026), termina a sessão e volta à entrada do painel
   useEffect(() => {
     if (st.carga !== 'ok') return;
     if (!SAIR_POR_INATIVIDADE_ATIVO) return; // desligado por agora (ver session-inactivity.ts)
-    const LIMITE = PANEL_INACTIVITY_MS; // 30 min, o mesmo valor de session-inactivity.ts
-    const K = 'vh-ultimo-toque';
+    const LIMITE = PANEL_INACTIVITY_MS;
+    const K = LAST_ACTIVITY_STORAGE_KEY;
     let ultimo = Date.now();
     let gravado = 0;
     const toque = () => {

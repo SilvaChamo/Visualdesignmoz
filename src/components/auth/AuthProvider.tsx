@@ -34,6 +34,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [userRole, setUserRole] = useState<UserRole | null>(null)
 
   useEffect(() => {
+    // abrir uma página é actividade: a hora guardada de uma sessão anterior não termina a que se abre agora
+    touchPanelActivity()
     const initializeAuth = async () => {
       const timeout = setTimeout(() => setLoading(false), 800)
 
@@ -99,7 +101,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  // Inatividade: 30 min no painel; refresh de sessão Supabase para não expirar token à toa
+  // Inatividade: 45 min; refresh de sessão Supabase para não expirar token à toa
   useEffect(() => {
     if (!user) return
 
@@ -108,12 +110,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let inactivityTimer: number | undefined
 
     const handleAutomaticSignOut = async () => {
-      if (signingOut || !isIdleBeyond(limitMs)) return
+      if (signingOut) return
+      // houve actividade noutro separador entretanto: volta a contar a partir dela
+      if (!isIdleBeyond(limitMs)) return scheduleInactivityCheck()
       signingOut = true
       try {
         console.log(`Inatividade detectada por ${minutes} minutos. Deslogando utilizador...`)
         clearPanelActivity()
-        await auth.signOut()
+        await auth.signOut('so-este')
         setUser(null)
         setIsAdmin(false)
         setUserRole(null)

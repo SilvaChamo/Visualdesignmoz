@@ -106,7 +106,7 @@ def pastas(m):
         nome = x.group('nome').strip()
         if nome.startswith('"'):
             nome = nome[1:-1].replace('\\"', '"')
-        r.append((nome, sep))
+        r.append((nome, sep, set(x.group('flags').lower().split())))
     return r
 
 def q(nome):
@@ -135,14 +135,20 @@ try:
     E['estado'] = 'a copiar'; gravar()
     lista_dst = pastas(dst)
     sep_dst = lista_dst[0][1] if lista_dst else '.'
-    existentes_dst = {n for n, s in lista_dst}
-    lista = pastas(src)
+    existentes_dst = {n for n, s, f in lista_dst}
+    # no Gmail a mesma mensagem aparece em várias pastas («All Mail», «Importantes», «Com estrela»): essas ficam para o fim, a
+    # «All Mail» primeiro, e só recebem o que não veio noutra pasta (as mensagens arquivadas só existem na «All Mail»)
+    REPETE = {'\\all', '\\important', '\\flagged'}
+    lista = sorted(pastas(src), key=lambda p: (bool(p[2] & REPETE), '\\all' not in p[2]))
     E['pastas'] = len(lista); gravar()
-    for nome, sep in lista:
+    vistas = set()
+    for nome, sep, marcas in lista:
         destino = 'INBOX' if nome.upper() == 'INBOX' else nome.replace(sep, sep_dst) if sep and sep != sep_dst else nome
         if destino not in existentes_dst:
             dst.create(q(destino)); dst.subscribe(q(destino))
         ja = ids_existentes(dst, destino)
+        if marcas & REPETE:
+            ja |= vistas
         if src.select(q(nome), readonly=True)[0] != 'OK':
             E['avisos'].append('Pasta ignorada: ' + nome); continue
         tipo, d = src.uid('SEARCH', None, 'ALL')
@@ -161,14 +167,19 @@ try:
                 if r:
                     mid = r.group(1)
                 if mid and mid in ja:
-                    E['existentes'] += 1; continue
+                    E['existentes'] += 1; vistas.add(mid); continue
                 flags = re.search(r'FLAGS \(([^)]*)\)', meta)
                 flags = ' '.join(f for f in (flags.group(1).split() if flags else []) if f.lower() != '\\recent')
                 data = re.search(r'INTERNALDATE "([^"]+)"', meta)
                 dt = imaplib.Time2Internaldate(email.utils.mktime_tz(email.utils.parsedate_tz(data.group(1)))) if data else None
-                dst.append(q(destino), '(' + flags + ')' if flags else None, dt, corpo)
+                resposta = dst.append(q(destino), '(' + flags + ')' if flags else None, dt, corpo)
+                if resposta[0] != 'OK':
+                    motivo = b' '.join(v for v in resposta[1] or [] if isinstance(v, bytes)).decode('utf-8', 'replace')
+                    if re.search(r'(?i)quota', motivo):
+                        raise RuntimeError('A caixa está cheia: aumente a quota e comece de novo (o que já foi copiado não se repete)')
+                    E['avisos'].append('Mensagem recusada em ' + destino + ': ' + motivo[:80]); continue
                 if mid:
-                    ja.add(mid)
+                    ja.add(mid); vistas.add(mid)
                 E['copiadas'] += 1
             gravar()
     E['estado'] = 'terminada'

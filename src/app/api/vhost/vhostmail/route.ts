@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requirePanelBootstrapAccess } from '@/lib/panel-api-auth';
 import { montarVhostmail, type PastaVhostmail } from '@/lib/vhostmail/montar';
 import { caixasDaSessao } from '@/lib/vhostmail/acesso';
+import { acessoCorreio, renovarAplicacao } from '@/lib/vhostmail/app-sessao';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/vhost/vhostmail?conta=<endereço>&pasta=entrada|enviados&tema=light|dark&plano=<pacote>
  * A página do VhostMail (o maquete aprovado), mostrada num iframe do painel (Contas de e-mail › Entrada / Saída / Abrir).
- * Só para quem tem sessão no painel. As mensagens vêm da caixa real da conta aberta (ver ./caixa/route.ts).
+ * Só para quem tem sessão no painel (ou a aplicação instalada, com a sessão dela). As mensagens vêm da caixa real da conta aberta (ver ./caixa/route.ts).
  */
 
 const EMAIL = /^[^\s@,;:"'<>()]+@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
@@ -28,9 +29,10 @@ async function caixaPorOmissao(req: NextRequest, auth: { user: { id: string; ema
 }
 
 export async function GET(req: NextRequest) {
-  const auth = await requirePanelBootstrapAccess();
   const sp = req.nextUrl.searchParams;
   const app = sp.get('app') === '1';
+  // a aplicação instalada abre mesmo que o painel tenha terminado a sessão
+  const auth = app ? await acessoCorreio() : await requirePanelBootstrapAccess();
   if ('error' in auth) {
     return new NextResponse(MSG('Inicie sessão no painel para abrir o VhostMail.', app), { status: auth.error.status, headers: HTML });
   }
@@ -47,6 +49,7 @@ export async function GET(req: NextRequest) {
     }
     if (!conta) return new NextResponse(MSG('Esta conta ainda não tem caixas de e-mail. Crie uma em «Contas de e-mail», no painel.'), { status: 404, headers: HTML });
   }
+  if (app) await renovarAplicacao();
   const html = montarVhostmail({
     conta: EMAIL.test(conta) ? conta : '',
     pasta,

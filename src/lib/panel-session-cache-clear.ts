@@ -13,8 +13,10 @@ const PREFERENCIAS_QUE_FICAM = ['vd-lang'];
 
 function sweepStorage(storage: Storage): void {
   const keys = Object.keys(storage);
+  // com a aplicação VhostMail instalada, a lista de caixas dela não sai quando o painel termina a sessão (Silva, 30/11/2026)
+  const comApp = storage.getItem('vm-app-instalada') === '1';
   for (const key of keys) {
-    if (PREFERENCIAS_QUE_FICAM.includes(key)) continue;
+    if (PREFERENCIAS_QUE_FICAM.includes(key) || (comApp && key.startsWith('vd-vhostmail'))) continue;
     if (PANEL_CACHE_PREFIXES.some((prefix) => key.startsWith(prefix))) {
       storage.removeItem(key);
     }

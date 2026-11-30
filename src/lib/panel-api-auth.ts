@@ -143,52 +143,29 @@ export async function requirePanelBootstrapAccess(): Promise<
   // 2 passos ligados e a sessão ainda só com a palavra-passe: falta o código (428)
   if (await faltaCodigoDoisPassos(supabase, user)) return { error: respostaFaltaCodigo() };
 
-  const email = (user.email || '').toLowerCase();
-
-  // Bootstrap admins conhecidos (ADMIN_EMAILS) já resultam sempre em 'admin' mais
-  // abaixo — sair aqui poupa a verificação de papel (perfil + 4 tabelas de
-  // produtos), que só interessa para contas que não estão nesta lista.
-  if (ADMIN_EMAILS.has(email)) {
-    return { user: { id: user.id, email, role: 'admin' } };
+  const role = await papelDoUtilizador(supabase, user);
+  if (!role) {
+    return {
+      error: NextResponse.json({ error: 'Acesso negado' }, { status: 403 }),
+    };
   }
+  return { user: { id: user.id, email: (user.email || '').toLowerCase(), role } };
+}
 
-  let effectiveRole = user.app_metadata?.role;
-  if (
-    !effectiveRole ||
-    (effectiveRole !== 'admin' &&
-      effectiveRole !== 'manager' &&
-      effectiveRole !== 'reseller' &&
-      effectiveRole !== 'profissional' &&
-      effectiveRole !== 'client')
-  ) {
+const PAPEIS = ['admin', 'manager', 'reseller', 'profissional', 'client'] as const;
+
+/** O papel de uma conta no painel: os administradores conhecidos, o app_metadata (escrito pelo servidor) e, sem ele, o perfil e os
+ *  produtos; null = sem acesso */
+export async function papelDoUtilizador(db: Parameters<typeof resolveRoleForAuthUser>[0], user: Parameters<typeof resolveRoleForAuthUser>[1]): Promise<(typeof PAPEIS)[number] | null> {
+  // Bootstrap admins conhecidos (ADMIN_EMAILS): sair aqui poupa a verificação de papel (perfil + 4 tabelas de produtos)
+  if (ADMIN_EMAILS.has((user.email || '').toLowerCase())) return 'admin';
+  let papel: unknown = user.app_metadata?.role;
+  if (!PAPEIS.some((p) => p === papel)) {
     try {
-      effectiveRole = await resolveRoleForAuthUser(supabase, user);
+      papel = await resolveRoleForAuthUser(db, user);
     } catch {
       /* manter metadata */
     }
   }
-
-  if (effectiveRole === 'client') {
-    return { user: { id: user.id, email, role: 'client' } };
-  }
-
-  if (effectiveRole === 'manager') {
-    return { user: { id: user.id, email, role: 'manager' } };
-  }
-
-  if (effectiveRole === 'admin') {
-    return { user: { id: user.id, email, role: 'admin' } };
-  }
-
-  if (effectiveRole === 'reseller') {
-    return { user: { id: user.id, email, role: 'reseller' } };
-  }
-
-  if (effectiveRole === 'profissional') {
-    return { user: { id: user.id, email, role: 'profissional' } };
-  }
-
-  return {
-    error: NextResponse.json({ error: 'Acesso negado' }, { status: 403 }),
-  };
+  return PAPEIS.find((p) => p === papel) || null;
 }

@@ -35,11 +35,21 @@ export async function podeVer(s: Sessao, end: string): Promise<boolean> {
 }
 
 
+/** A conta do painel (das que a sessão vê) onde está a caixa, e o domínio e o nome dela; null = não é desta sessão */
+export async function contaDaCaixa(s: Sessao, end: string): Promise<{ conta: string; dominio: string; nome: string } | null> {
+  if (!(await podeVer(s, end))) return null;
+  const [nome, dominio] = end.toLowerCase().split('@');
+  const srv = await lerServidor();
+  const dados = montarDados(srv, await lerRegisto(), s);
+  const conta = Object.keys(dados.contas).find((c) => !!srv.mailAcc[c]?.[dominio]?.[nome]);
+  return conta ? { conta, dominio, nome } : null;
+}
+
 /** As caixas para «Adicionar conta» (sem senha) e para abrir a app na caixa certa. `suas` são só as da conta a que a caixa aberta pertence:
  *  se essa conta é da própria pessoa, as suas (a principal e as hospedagens adicionais); se não (o administrador a ver a caixa de um
  *  cliente), só as dessa conta. Nunca as de outras contas nem as do servidor. `todas` = tudo o que a sessão pode abrir (só para
  *  confirmar endereços lembrados no navegador, nunca para listar). */
-export async function caixasDaSessao(s: Sessao, aberta = ''): Promise<{ suas: { end: string; plano: string }[]; todas: Set<string> }> {
+export async function caixasDaSessao(s: Sessao, aberta = ''): Promise<{ suas: { end: string; plano: string }[]; dominios: { conta: string; d: string }[]; todas: Set<string> }> {
   const srv = await lerServidor();
   const dados = montarDados(srv, await lerRegisto(), s);
   const contas = Object.entries(dados.contas);
@@ -55,5 +65,7 @@ export async function caixasDaSessao(s: Sessao, aberta = ''): Promise<{ suas: { 
       vistas.add(fim(m));
       suas.push({ end: fim(m), plano: a.hpkg || a.pkg || '' });
     }
-  return { suas: suas.slice(0, 60), todas: new Set(contas.flatMap(([, a]) => a.mails.map(fim))) };
+  // os domínios com e-mail dessas contas (para «Criar um novo e-mail» dentro do VhostMail)
+  const dominios = grupo.flatMap(([conta]) => Object.keys(srv.mail[conta] || {}).map((d) => ({ conta, d })));
+  return { suas: suas.slice(0, 60), dominios, todas: new Set(contas.flatMap(([, a]) => a.mails.map(fim))) };
 }

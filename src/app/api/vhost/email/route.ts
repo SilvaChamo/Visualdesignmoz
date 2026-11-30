@@ -10,7 +10,10 @@ import { allocateEmailQuotas, type EmailQuotaChange } from '@/lib/email-quota-al
 import { limiteQuotasDasCaixasMb, verificarSomaQuotas } from '@/lib/email-quota-plan-limit';
 import { esquecerLeitura, lerServidor, type LeituraServidor } from '@/lib/vhost-servidor';
 import { lerRegisto, montarDados } from '@/lib/vhost-dados';
-import { COPIAR_PY, FERIAS_PY, RASTREIO_PY, VHOST_DIR } from '@/lib/vhost-email-scripts';
+import { FERIAS_PY, RASTREIO_PY, VHOST_DIR } from '@/lib/vhost-email-scripts';
+import { iniciarMigracao } from '@/lib/migracao-email';
+import { acessoCorreio } from '@/lib/vhostmail/app-sessao';
+import { emailNaApp } from '@/lib/vhostmail/app-rotas';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,8 +49,9 @@ const webmailAqui = new Map<string, { sim: boolean; sub: boolean; ate: number }>
 type Sessao = { userId: string; email: string; role: string };
 type Extra = { listas?: Record<string, string[]>; ferias?: { d: string; acc: string; de: string; ate: string; msg: string; ativa?: boolean }[] };
 
-async function sessao(): Promise<{ s: Sessao } | { erro: NextResponse }> {
-  const auth = await requirePanelBootstrapAccess();
+/** `daApp`: o pedido é um dos dois que a aplicação VhostMail faz (emailNaApp) e aceita a sessão dela */
+async function sessao(daApp: boolean): Promise<{ s: Sessao } | { erro: NextResponse }> {
+  const auth = daApp ? await acessoCorreio() : await requirePanelBootstrapAccess();
   if ('error' in auth) return { erro: NextResponse.json({ erro: 'Inicie sessão no site.' }, { status: auth.error.status }) };
   return { s: { userId: auth.user.id, email: auth.user.email || '', role: auth.user.role } };
 }
@@ -99,9 +103,9 @@ async function correrFerias() {
 }
 
 export async function GET(req: NextRequest) {
-  const r = await sessao();
-  if ('erro' in r) return r.erro;
   const sp = req.nextUrl.searchParams;
+  const r = await sessao(emailNaApp.GET(sp));
+  if ('erro' in r) return r.erro;
   const conta = sp.get('conta') || '';
   const d = (sp.get('d') || '').toLowerCase();
   const srv = await lerServidor();
@@ -259,14 +263,14 @@ export async function GET(req: NextRequest) {
 type Corpo = { acao: string; conta: string; dominio: string; [k: string]: unknown };
 
 export async function POST(req: NextRequest) {
-  const r = await sessao();
-  if ('erro' in r) return r.erro;
   let c: Corpo;
   try {
     c = (await req.json()) as Corpo;
   } catch {
     return NextResponse.json({ erro: 'Pedido inválido.' }, { status: 400 });
   }
+  const r = await sessao(emailNaApp.POST(c?.acao));
+  if ('erro' in r) return r.erro;
   const conta = String(c.conta || '');
   const d = String(c.dominio || '').toLowerCase();
   const srv = await lerServidor();
@@ -706,26 +710,7 @@ export async function POST(req: NextRequest) {
       if (!HOST.test(host) || /^(localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return recusa('Servidor inválido (ex.: mail.exemplo.com).');
       if (!user || user.length > 200 || /\s/.test(user)) return recusa('Utilizador do outro servidor inválido.');
       if (!c.senha || !c.senhaLocal || /[\r\n]/.test(String(c.senha) + String(c.senhaLocal))) return recusa('Escreva as duas palavras-passe.');
-      const id = new Date().toISOString().replace(/\D/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6);
-      const fora = { host, user, senha: String(c.senha), inseguro: !!c.inseguro };
-      const aqui = { host: '127.0.0.1', user: local + '@' + d, senha: String(c.senhaLocal), local: true };
-      const cfg = {
-        id,
-        tipo,
-        origem: tipo === 'importar' ? user : local + '@' + d,
-        destino: tipo === 'importar' ? local + '@' + d : user,
-        servidorOrigem: tipo === 'importar' ? host : 'este servidor',
-        servidorDestino: tipo === 'importar' ? 'este servidor' : host,
-        o: tipo === 'importar' ? fora : aqui,
-        d: tipo === 'importar' ? aqui : fora,
-      };
-      const P = `${VHOST_DIR}/imapsync`;
-      const f = `${P}/${conta}/${id}.cfg`;
-      await executeServerCommand(
-        `mkdir -p ${P}/${conta} && chmod 700 ${VHOST_DIR} ${P} ${P}/${conta} && echo ${b64(COPIAR_PY)} | base64 -d > ${P}/copiar.py && chmod 700 ${P}/copiar.py && ` +
-          `(umask 077; echo ${b64(JSON.stringify(cfg))} | base64 -d > ${f}) && (nohup python3 ${P}/copiar.py ${f} >/dev/null 2>&1 &) ; echo ok`,
-        { timeoutMs: 30_000 },
-      );
+      const id = await iniciarMigracao(conta, d, { tipo, local, host, user, senha: String(c.senha), senhaLocal: String(c.senhaLocal), inseguro: !!c.inseguro });
       return resposta({ ok: true }, false, { id });
     }
     case 'migracao-parar': {

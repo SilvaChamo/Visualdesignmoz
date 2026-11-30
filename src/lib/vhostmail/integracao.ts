@@ -9,26 +9,36 @@ export const INTEGRACAO_JS = String.raw`
 /* ===== VhostMail: ligação ao painel ===== */
 (function(){
   var C=window.VM_CFG||{};
+  /* «Mais», na barra lateral, começa fechado: quem precisar abre (Silva, 30/11/2026) */
+  S.showMore=false;renderSide();
   function painel(m){
     try{
       if(window.parent!==window){parent.postMessage({vhostmail:1,acao:m},location.origin);return}
     }catch(e){}
     /* aberto sozinho (aplicação instalada): não há painel à volta, por isso vai-se às páginas do painel */
-    var B='/vhost:2026',u={voltar:B+'/utilizador/email',criar:B+'/utilizador/email/nova',migrar:B+'/utilizador/imapsync'}[m];
-    if(u)location.href=u;
+    if(m==='voltar')location.href='/vhost:2026/utilizador/email';
     else if(String(m).indexOf('abrir:')===0)location.href='/api/vhost/vhostmail?app=1&conta='+encodeURIComponent(String(m).slice(6));
-    else if(String(m).indexOf('gmail:')===0){try{sessionStorage.setItem('vd-migrar-origem',String(m).slice(6))}catch(e){}location.href=B+'/utilizador/imapsync/importar'}
   }
   /* Sair: o utilizador já está dentro do painel, por isso volta logo às Contas de e-mail (sem a pergunta de «iniciar sessão novamente»).
-     Apanha-se na janela, antes de qualquer outro tratamento do clique, em todos os botões Sair (barra de cima, menu, definições). */
+     Apanha-se na janela, antes de qualquer outro tratamento do clique, em todos os botões Sair (barra de cima, menu, definições).
+     Na aplicação instalada, «Sair» desliga a própria aplicação: a sessão dela e o correio guardado neste computador. */
+  function sair(){
+    var app=false;try{app=window.top===window&&window.matchMedia('(display-mode: standalone)').matches}catch(e){}
+    if(!app){painel('voltar');return}
+    pedeSessaoDaApp('sair').then(function(r){
+      if(!r.ok)throw new Error();
+      return window.caches?Promise.all([caches.delete('vm-corpo'),caches.delete('vhostmail-pagina')]):null;
+    }).then(function(){painel('voltar')}).catch(function(){toast('Não foi possível sair. Verifique a ligação e tente outra vez.')});
+  }
+  /* a sessão própria da aplicação instalada (src/lib/vhostmail/app-sessao.ts) */
+  function pedeSessaoDaApp(acao){return fetch('/api/vhost/vhostmail/app',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({acao:acao})})}
   showLogin=function(){painel('voltar')};
   window.addEventListener('click',function(e){
-    if(e.target&&e.target.closest&&e.target.closest('[data-act=logout]')){e.stopImmediatePropagation();e.preventDefault();painel('voltar')}
+    if(e.target&&e.target.closest&&e.target.closest('[data-act=logout]')){e.stopImmediatePropagation();e.preventDefault();sair()}
   },true);
   /* Adicionar ou criar conta: o que o maquete simulava passa a fazer de verdade com o painel.
      - «Adicionar conta»: abre outra caixa que esta sessão já vê (o servidor confirma; não é preciso senha)
-     - «Criar um novo e-mail»: Contas de e-mail › Criar conta
-     - «Traga o Gmail / os seus e-mails»: Migração de e-mail do painel */
+     - «Criar um novo e-mail» e «Traga o Gmail / os seus e-mails»: formulários na própria janela */
   /* Abrir outra caixa sem sair do VhostMail nem voltar a entrar: a sessão do painel já vê as caixas da pessoa (não há senha). A página
      recarrega-se só a ela própria (a lista de cada caixa já está guardada e pinta-se logo); o resto do painel não se mexe. */
   window.vhostmailAbrirConta=function(end,largar){
@@ -45,59 +55,149 @@ export const INTEGRACAO_JS = String.raw`
     location.replace('/api/vhost/vhostmail?'+q.toString());
   };
   var _aam=addAcctModal;
+  function caixaAberta(){return String(C.conta||'').toLowerCase()}
+  function contasDoPainel(){
+    return fetch('/api/vhost/vhostmail/contas?aberta='+encodeURIComponent(caixaAberta()),{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.ok?r.json():null});
+  }
+  function pedir(url,corpo){
+    return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(corpo)})
+      .then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(j.erro||'Não foi possível concluir.');return j})});
+  }
+  /* «Criar um novo e-mail» e «Traga o Gmail» fazem-se nesta janela, sem sair do VhostMail (Silva, 30/11/2026): o formulário toma o lugar do conteúdo */
+  function formulario(o,html){
+    var j=o.querySelector('.addm'),bt=j.querySelector('.bt2');if(bt)bt.remove();
+    var tp=j.querySelector('.tp');tp.innerHTML=html;olhos(tp);return tp;
+  }
+  /* o olho para ver a senha, dentro do campo, à direita (Silva, 30/11/2026) */
+  if(!ICONS['eye-off'])ICONS['eye-off']='<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>';
+  function olhos(tp){
+    tp.querySelectorAll('input[type=password]').forEach(function(i){
+      var c=document.createElement('div'),b=document.createElement('button');
+      c.className='vm-campo com-seta';i.before(c);c.appendChild(i);
+      i.spellcheck=false;i.setAttribute('autocapitalize','none');
+      function pinta(){var ve=i.type==='text';b.innerHTML=ic(ve?'eye-off':'eye');b.setAttribute('aria-label',ve?'Ocultar a senha':'Mostrar a senha')}
+      b.type='button';b.className='vm-seta';
+      b.onclick=function(){i.type=i.type==='password'?'text':'password';pinta()};
+      pinta();c.appendChild(b);
+    });
+  }
+  /* o botão fica cinzento até haver o que enviar, como em «Adicionar conta»; Enter também envia */
+  function liga(tp,pronto,enviar){
+    var go=tp.querySelector('.go');
+    function ver(){go.classList.toggle('on',pronto())}
+    tp.querySelectorAll('input,select').forEach(function(x){x.oninput=ver;x.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();go.click()}}});
+    go.onclick=function(){
+      if(!go.classList.contains('on'))return;
+      go.classList.remove('on');
+      enviar(function(er){ver();toast(esc((er&&er.message)||'Não foi possível concluir.'))});
+    };
+  }
+  function criarEmail(o){
+    var tp=formulario(o,'<h3>Criar um novo e-mail</h3><label for="vm-n1">Nome da conta</label><div class="vm-end"><input id="vm-n1" data-ic="user" placeholder="ex.: geral" autocomplete="off" spellcheck="false"><span>@</span><select id="vm-n2" data-ic="globe" aria-label="Domínio"></select></div><label for="vm-n3">Senha</label><input id="vm-n3" data-ic="lock" type="password" placeholder="Pelo menos 8 caracteres" autocomplete="new-password"><button type="button" class="go">Criar conta</button>');
+    var nome=tp.querySelector('#vm-n1'),dom=tp.querySelector('#vm-n2'),senha=tp.querySelector('#vm-n3'),lista=[];
+    nome.focus();
+    function pronto(){return /^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$/.test(nome.value.trim().toLowerCase())&&senha.value.length>=8&&!!lista[dom.value]}
+    liga(tp,pronto,function(falhou){
+      var x=lista[dom.value],u=nome.value.trim().toLowerCase();
+      pedir('/api/vhost/email',{acao:'conta-criar',conta:x.conta,dominio:x.d,user:u,senha:senha.value,quota:'1024',limite:''}).then(function(){
+        o.remove();
+        if(window.vhostmailJuntarConta)window.vhostmailJuntarConta(u+'@'+x.d);
+        toast('Conta '+esc(u+'@'+x.d)+' criada');
+      }).catch(falhou);
+    });
+    contasDoPainel().then(function(j){
+      var meu=caixaAberta().split('@')[1];
+      lista=((j&&j.dominios)||[]).slice().sort(function(a,b){return (b.d===meu)-(a.d===meu)});
+      if(!lista.length){toast('Não há um domínio com e-mail nesta conta');return}
+      dom.innerHTML=lista.map(function(x,i){return '<option value="'+i+'">'+esc(x.d)+'</option>'}).join('');
+      nome.dispatchEvent(new Event('input'));
+    }).catch(function(){toast('Não foi possível ler os domínios. Tente outra vez.')});
+  }
+  /* depois de começar, vê-se de vez em quando como vai a cópia, para uma falha (senha recusada) não ficar escondida */
+  function seguirCopia(x,vez){
+    setTimeout(function(){
+      fetch('/api/vhost/email?conta='+encodeURIComponent(x.conta)+'&d='+encodeURIComponent(x.dominio)+'&migracoes=1',{credentials:'same-origin',cache:'no-store'})
+        .then(function(r){return r.ok?r.json():null}).then(function(j){
+          var m=((j&&j.migracoes)||[]).filter(function(y){return y.id===x.id})[0];
+          if(m&&m.estado==='terminada'){toast('Gmail copiado: '+m.copiadas+' mensagens novas');return}
+          if(m&&(m.estado==='falhou'||m.estado==='interrompida')){toast('O Gmail não foi copiado. '+esc(m.erro||''));return}
+          if(vez<120)seguirCopia(x,vez+1);
+        }).catch(function(){if(vez<120)seguirCopia(x,vez+1)});
+    },vez<3?8000:30000);
+  }
+  function trazerGmail(o){
+    var end=esc(caixaAberta());
+    var tp=formulario(o,'<h3>Traga o Gmail para o VhostMail</h3><p class="vm-gp">As mensagens do Gmail são copiadas para <b>'+end+'</b>. No Gmail nada muda.</p><label for="vm-g1">Endereço do Gmail</label><input id="vm-g1" data-ic="mail" type="email" placeholder="nome@gmail.com" autocomplete="off" spellcheck="false"><label for="vm-g2">Senha de aplicação do Google</label><input id="vm-g2" data-ic="lock" type="password" placeholder="16 letras" autocomplete="new-password"><p class="vm-gp">Não é a senha normal do Gmail. <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">Criar a senha de aplicação</a> (pede a verificação em dois passos).</p><label for="vm-g3">Senha desta caixa</label><input id="vm-g3" data-ic="lock" type="password" autocomplete="new-password"><button type="button" class="go">Trazer os e-mails</button>');
+    var g=tp.querySelector('#vm-g1'),a=tp.querySelector('#vm-g2'),s=tp.querySelector('#vm-g3');
+    g.focus();
+    liga(tp,function(){return /.+@.+\..+/.test(g.value)&&!!a.value.trim()&&!!s.value},function(falhou){
+      pedir('/api/vhost/vhostmail/caixa',{end:caixaAberta(),acao:'gmail',gmail:g.value.trim(),senhaGmail:a.value,senha:s.value}).then(function(x){
+        o.remove();toast('A copiar o Gmail para esta caixa. Pode continuar a trabalhar.');seguirCopia(x,0);
+      }).catch(falhou);
+    });
+  }
   addAcctModal=function(){
     _aam();
     var o=document.querySelector('.ov .addm')&&document.querySelector('.ov .addm').closest('.ov');if(!o)return;
     var i=o.querySelector('#aae'),g=o.querySelector('#aago'),nw=o.querySelector('[data-nw]'),gm=o.querySelector('[data-gm]');
-    /* E-mails corporativos: ao tocar no campo do endereço abre a lista das caixas da conta a que esta caixa pertence (nunca as de outras
-       contas nem as do servidor); um toque numa abre-a, sem escrever o endereço nem a senha. Escrever o endereço continua a servir. */
-    var lista=null,caixas=document.createElement('div');
-    caixas.className='vm-minhas';caixas.style.display='none';
-    if(i)i.insertAdjacentElement('afterend',caixas);
-    function pintaCaixas(){
-      var q=i.value.trim().toLowerCase(),l=(lista||[]).filter(function(c){return !q||c.indexOf(q)>=0});
-      if(!l.length){caixas.style.display='none';return}
-      caixas.innerHTML='<label>As suas caixas</label>'+l.map(function(c){return '<button type="button" data-vmcx="'+esc(c)+'"><span class="av">'+esc(c.charAt(0).toUpperCase())+'</span><span class="em">'+esc(c)+'</span></button>'}).join('');
-      caixas.style.display='';
-      caixas.querySelectorAll('[data-vmcx]').forEach(function(b){b.onclick=function(){o.remove();window.vhostmailAbrirConta(b.dataset.vmcx)}});
+    /* E-mails corporativos: quando a conta tem outras caixas ainda por juntar, o campo do endereço ganha um seletor (a seta) com essas
+       caixas (nunca as de outras contas nem as do servidor); cada toque junta uma à barra, sem senha, e quando não sobra nenhuma o seletor
+       sai (Silva, 30/11/2026). Escrever o endereço continua a servir. */
+    if(i){
+      var lista=[],campo=document.createElement('div'),seta=document.createElement('button'),caixas=document.createElement('div');
+      campo.className='vm-campo';i.before(campo);campo.appendChild(i);
+      seta.type='button';seta.className='vm-seta';seta.hidden=true;seta.setAttribute('aria-label','Escolher uma das suas caixas');seta.setAttribute('aria-expanded','false');seta.innerHTML=ic('chevron-down');
+      campo.appendChild(seta);
+      caixas.className='vm-minhas';caixas.style.display='none';
+      campo.appendChild(caixas);
+      var fechar=function(){caixas.style.display='none';seta.setAttribute('aria-expanded','false')};
+      var porJuntar=function(){
+        var L=[];try{L=JSON.parse(localStorage.getItem('vd-vhostmail-contas')||'[]')}catch(e){}
+        if(!Array.isArray(L))L=[];
+        return lista.filter(function(c){return c!==caixaAberta()&&L.indexOf(c)<0});
+      };
+      var pintaCaixas=function(abrir){
+        var falta=porJuntar(),q=i.value.trim().toLowerCase(),l=falta.filter(function(c){return !q||c.indexOf(q)>=0});
+        seta.hidden=!falta.length;campo.classList.toggle('com-seta',!!falta.length);
+        if(!abrir||!l.length){fechar();return}
+        seta.setAttribute('aria-expanded','true');
+        caixas.innerHTML=l.map(function(c){return '<button type="button" data-vmcx="'+esc(c)+'"><span class="av">'+esc(c.charAt(0).toUpperCase())+'</span><span class="em">'+esc(c)+'</span></button>'}).join('');
+        caixas.style.display='';
+        caixas.querySelectorAll('[data-vmcx]').forEach(function(b){b.onclick=function(){
+          if(window.vhostmailJuntarConta)window.vhostmailJuntarConta(b.dataset.vmcx);
+          toast('Conta adicionada');pintaCaixas(true);
+        }});
+      };
+      seta.onclick=function(){pintaCaixas(caixas.style.display==='none')};
+      i.addEventListener('click',function(){pintaCaixas(true)});
+      i.addEventListener('input',function(){pintaCaixas(true)});
+      i.addEventListener('keydown',function(e){if(e.key==='ArrowDown')pintaCaixas(true)});
+      /* a lista é um menu suspenso por cima da janela, que fica com a mesma altura (Silva, 30/11/2026); fecha ao tocar fora, com Tab ou com Esc */
+      o.addEventListener('pointerdown',function(e){if(!campo.contains(e.target))fechar()});
+      campo.addEventListener('focusout',function(e){if(e.relatedTarget&&!campo.contains(e.relatedTarget))fechar()});
+      campo.addEventListener('keydown',function(e){if(e.key==='Escape'&&caixas.style.display!=='none'){e.stopPropagation();fechar()}});
+      contasDoPainel().then(function(j){lista=(j&&j.contas)||[];pintaCaixas(false)}).catch(function(){});
     }
-    if(i){i.addEventListener('click',pintaCaixas);i.addEventListener('input',pintaCaixas);i.addEventListener('keydown',function(e){if(e.key==='ArrowDown')pintaCaixas()})}
-    fetch('/api/vhost/vhostmail/contas?aberta='+encodeURIComponent(String(C.conta||'')),{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
-      var atual=String(C.conta||'').toLowerCase();
-      lista=((j&&j.contas)||[]).filter(function(c){return c!==atual});
-    }).catch(function(){});
     if(g&&i)g.onclick=function(){
       if(!g.classList.contains('on'))return;
       var v=i.value.trim().toLowerCase();
-      if(String(C.conta||'').toLowerCase()===v){o.remove();toast('Já está nesta caixa');return}
+      if(caixaAberta()===v){o.remove();toast('Já está nesta caixa');return}
       g.classList.remove('on');
-      fetch('/api/vhost/vhostmail/caixa',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({end:v,acao:'pastas'})})
-        .then(function(r){return r.json().catch(function(){return {}}).then(function(j){return {ok:r.ok,j:j}})})
-        .then(function(x){
-          if(x.ok){
-            /* a caixa nova junta-se à lista da barra (fica por baixo da actual) e abre-se logo, sem sair do VhostMail */
-            o.remove();window.vhostmailAbrirConta(v)
-          }
-          else{g.classList.add('on');toast(esc(x.j.erro||'Não foi possível abrir essa caixa.'))}
-        }).catch(function(){g.classList.add('on');toast('Não foi possível abrir essa caixa.')});
+      pedir('/api/vhost/vhostmail/caixa',{end:v,acao:'pastas'}).then(function(){
+        /* a caixa nova junta-se à lista da barra (fica por baixo da actual) e abre-se logo, sem sair do VhostMail */
+        o.remove();window.vhostmailAbrirConta(v);
+      }).catch(function(er){g.classList.add('on');toast(esc((er&&er.message)||'Não foi possível abrir essa caixa.'))});
     };
-    if(nw)nw.onclick=function(){o.remove();painel('criar')};
-    /* Gmail: o campo para escrever o endereço aparece no próprio cartão; escreve-o a pessoa (nada vem preenchido) e segue para trazer os e-mails */
-    if(gm)gm.onclick=function(){
-      var cartao=gm.parentElement;gm.style.display='none';
-      cartao.insertAdjacentHTML('beforeend','<input class="vm-gm" type="email" placeholder="nome@gmail.com" autocomplete="off" spellcheck="false" aria-label="Endereço do Gmail"><button type="button" class="btn p" data-gmgo>Continuar</button>');
-      var gi=cartao.querySelector('.vm-gm'),gb=cartao.querySelector('[data-gmgo]');gi.focus();
-      function ir(){
-        var v=gi.value.trim().toLowerCase();
-        if(!/^[^\s@,;:"'<>()]+@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i.test(v)){toast('Escreva o endereço do Gmail');gi.focus();return}
-        o.remove();painel('gmail:'+v);
-      }
-      gb.onclick=ir;gi.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();ir()}};
-    };
+    if(nw)nw.onclick=function(){criarEmail(o)};
+    if(gm)gm.onclick=function(){trazerGmail(o)};
   };
-  newAddrModal=function(){painel('criar')};
-  gmailModal=function(){painel('migrar')};
-  bringModal=function(){painel('migrar')};
+  function janelaConta(fazer){
+    addAcctModal();
+    var j=document.querySelector('.ov .addm');if(j)fazer(j.closest('.ov'));
+  }
+  newAddrModal=function(){janelaConta(criarEmail)};
+  gmailModal=function(){janelaConta(trazerGmail)};
+  bringModal=function(){janelaConta(trazerGmail)};
   /* Fazer upgrade: os planos de e-mail da VisualDesign */
   plansModal=function(){
     var P=C.planos||[];
@@ -298,6 +398,14 @@ export const INTEGRACAO_JS = String.raw`
     }
     if(perm()==='default')setTimeout(function(){tentaPopAviso(0)},1700);
   })();
+  /* Dentro do painel, o que se faz no VhostMail conta como actividade: os toques num quadro não chegam à página de fora e a sessão
+     terminava a meio do trabalho (Silva, 30/11/2026). A mesma chave de src/lib/session-inactivity.ts. */
+  (function(){
+    try{if(window.top===window)return}catch(e){}
+    var gravado=0;
+    function toque(){var n=Date.now();if(n-gravado<15000)return;gravado=n;try{localStorage.setItem('vd_panel_last_activity_at',String(n))}catch(e){}}
+    ['pointerdown','pointermove','keydown','wheel','touchstart','scroll'].forEach(function(e){window.addEventListener(e,toque,{passive:true,capture:true})});
+  })();
   /* VhostMail como aplicação no computador (PWA só do VhostMail; Silva, 18/11/2026): «Baixar o app do VhostMail» na gaveta instala-o.
      Dentro do painel (quadro) o navegador não oferece a instalação: abre-se a página própria (?app=1&instalar=1), que a oferece. */
   (function(){
@@ -308,7 +416,11 @@ export const INTEGRACAO_JS = String.raw`
        (o armazenamento é o mesmo); se voltar a oferecer a instalação é porque foi desinstalada */
     function marca(sim){try{if(sim)localStorage.setItem('vm-app-instalada','1');else localStorage.removeItem('vm-app-instalada')}catch(e){}}
     function jaInstalada(){if(instalada())return true;try{return localStorage.getItem('vm-app-instalada')==='1'}catch(e){return false}}
-    if(instalada())marca(true);
+    /* ao abrir como aplicação (ou ao instalar), com o painel aberto, o servidor dá-lhe a sessão dela: fica ligada mesmo que o painel
+       termine a sua (Silva, 30/11/2026) */
+    function ligaApp(){if(sozinho&&instalada()){marca(true);pedeSessaoDaApp('ligar').catch(function(){})}}
+    ligaApp();
+    try{window.matchMedia('(display-mode: standalone)').addEventListener('change',ligaApp)}catch(e){}
     var JA='O VhostMail já está instalado: abra-o pelo menu de aplicações';
     function instrucoes(){
       var ua=navigator.userAgent,ios=/iphone|ipad|ipod/i.test(ua),mac=/Macintosh/.test(ua)&&!/Chrome|Edg/.test(ua);
@@ -332,7 +444,7 @@ export const INTEGRACAO_JS = String.raw`
       };
     }
     window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();pi=e;marca(false);if(sozinho&&/[?&]instalar=1/.test(location.search)&&!instalada())modalInstalar()});
-    window.addEventListener('appinstalled',function(){pi=null;marca(true);toast('VhostMail instalado: abra-o pelo menu de aplicações')});
+    window.addEventListener('appinstalled',function(){pi=null;marca(true);if(sozinho)pedeSessaoDaApp('ligar').catch(function(){});toast('VhostMail instalado: abra-o pelo menu de aplicações')});
     /* aberto de propósito para instalar e o navegador não ofereceu (já instalado ou sem suporte): diz que já está, ou como se faz */
     if(sozinho&&/[?&]instalar=1/.test(location.search))setTimeout(function(){if(pi||instalada()||document.querySelector('.ov'))return;if(jaInstalada())toast(JA);else modalInstrucoes()},3500);
     function instalar(){
@@ -408,15 +520,42 @@ body:not(.vm-bn-on) #banner{display:none}
 body:not(.vm-bn-on) #app{height:calc(100vh - 40px)}
 body:not(.vm-bn-on) #drawer{top:40px}
 #banner{overflow:hidden;animation:vmbn .35s ease}
-.vm-minhas{margin:8px 0 0;max-height:176px;overflow-y:auto}
-.vm-minhas label{font-size:13px;font-weight:600;display:block;margin-bottom:8px}
-.vm-minhas button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;margin-bottom:6px;border:1px solid var(--line-2);border-radius:4px;background:var(--bg);color:var(--text);text-align:left;cursor:pointer}
-.vm-minhas button:hover{border-color:var(--brand);background:var(--hover)}
-.vm-minhas .av{width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:600;flex:none}
+.vm-minhas{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;max-height:200px;overflow-y:auto;padding:4px 0;background:var(--menu);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow)}
+.vm-minhas button{display:flex;align-items:center;gap:8px;width:100%;padding:3px 10px;font-size:13px;color:var(--text);text-align:left;cursor:pointer}
+.vm-minhas button:hover{background:var(--hover)}
+.vm-minhas .av{width:22px;height:22px;font-size:11px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:600;flex:none}
 .vm-minhas .em{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.addm .bt2 .vm-gm{width:100%;height:36px;margin-top:12px;border:1px solid var(--brand);border-radius:4px;padding:0 10px;outline:0;background:var(--input);color:var(--text)}
-.addm .bt2 .vm-gm+.btn{margin-top:8px}
+/* o texto de um botão fica sempre numa só linha (Silva, 30/11/2026); nos dois cartões de «Adicionar conta» a margem encolhe para caber */
+.btn{white-space:nowrap}
+.addm .bt2 .btn{padding-left:6px;padding-right:6px}
+.addm{max-height:calc(100vh - 24px);overflow-y:auto}
+/* no telemóvel os dois cartões ficam um por baixo do outro: lado a lado, o texto do botão não cabia numa linha */
+@media (max-width:520px){.addm .bt2{flex-direction:column}.addm .bt2>div+div{border-left:0;border-top:1px solid var(--brand-soft2);margin-top:18px;padding-top:18px}}
+.vm-campo{position:relative}
+.vm-campo.com-seta input{padding-right:40px}
+.vm-seta{position:absolute;right:1px;top:1px;bottom:1px;width:36px;display:grid;place-items:center;color:var(--text-2);cursor:pointer}
+.vm-seta[hidden]{display:none}
+.vm-seta svg{width:16px;height:16px}
+/* ícone à esquerda dentro do campo, numa caixa cinzenta, como nos campos do painel (icones-campos.css; os mesmos desenhos) */
+.addm .tp [data-ic="mail"]{--ic:url("data:image/svg+xml,%3Csvg fill='%23E64A8B' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M48 64C21.5 64 0 85.5 0 112c0 15.1 7.1 29.3 19.2 38.4L236.8 313.6c11.4 8.5 27 8.5 38.4 0L492.8 150.4c12.1-9.1 19.2-23.3 19.2-38.4c0-26.5-21.5-48-48-48H48zM0 176V384c0 35.3 28.7 64 64 64H448c35.3 0 64-28.7 64-64V176L294.4 339.2c-22.8 17.1-54 17.1-76.8 0L0 176z'/%3E%3C/svg%3E")}
+.addm .tp [data-ic="lock"]{--ic:url("data:image/svg+xml,%3Csvg fill='%23F08C00' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 448 512'%3E%3Cpath d='M144 144v48H304V144c0-44.2-35.8-80-80-80s-80 35.8-80 80zM80 192V144C80 64.5 144.5 0 224 0s144 64.5 144 144v48h16c35.3 0 64 28.7 64 64V448c0 35.3-28.7 64-64 64H64c-35.3 0-64-28.7-64-64V256c0-35.3 28.7-64 64-64H80z'/%3E%3C/svg%3E")}
+.addm .tp [data-ic="user"]{--ic:url("data:image/svg+xml,%3Csvg fill='%237B4DDB' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 448 512'%3E%3Cpath d='M224 256A128 128 0 1 0 224 0a128 128 0 1 0 0 256zm-45.7 48C79.8 304 0 383.8 0 482.3C0 498.7 13.3 512 29.7 512H418.3c16.4 0 29.7-13.3 29.7-29.7C448 383.8 368.2 304 269.7 304H178.3z'/%3E%3C/svg%3E")}
+.addm .tp [data-ic="globe"]{--ic:url("data:image/svg+xml,%3Csvg fill='%232D7FF9' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M352 256c0 22.2-1.2 43.6-3.3 64H163.3c-2.2-20.4-3.3-41.8-3.3-64s1.2-43.6 3.3-64H348.7c2.2 20.4 3.3 41.8 3.3 64zm28.8-64H503.9c5.3 20.5 8.1 41.9 8.1 64s-2.8 43.5-8.1 64H380.8c2.1-20.6 3.2-42 3.2-64s-1.1-43.4-3.2-64zm112.6-32H376.7c-10-63.9-29.8-117.4-55.3-151.6c78.3 20.7 142 77.5 171.9 151.6zm-149.1 0H167.7c6.1-36.4 15.5-68.6 27-94.7c10.5-23.6 22.2-40.7 33.5-51.5C239.4 3.2 248.7 0 256 0s16.6 3.2 27.8 13.8c11.3 10.8 23 27.9 33.5 51.5c11.6 26 20.9 58.2 27 94.7zm-209 0H18.6C48.6 85.9 112.2 29.1 190.6 8.4C165.1 42.6 145.3 96.1 135.3 160zM8.1 192H131.2c-2.1 20.6-3.2 42-3.2 64s1.1 43.4 3.2 64H8.1C2.8 299.5 0 278.1 0 256s2.8-43.5 8.1-64zM194.7 446.6c-11.6-26-20.9-58.2-27-94.6H344.3c-6.1 36.4-15.5 68.6-27 94.6c-10.5 23.6-22.2 40.7-33.5 51.5C272.6 508.8 263.3 512 256 512s-16.6-3.2-27.8-13.8c-11.3-10.8-23-27.9-33.5-51.5zM135.3 352c10 63.9 29.8 117.4 55.3 151.6C112.2 482.9 48.6 426.1 18.6 352H135.3zm358.1 0c-30 74.1-93.6 130.9-171.9 151.6c25.5-34.2 45.2-87.7 55.3-151.6H493.4z'/%3E%3C/svg%3E")}
+.addm .tp input[data-ic],.addm .tp select[data-ic]{background-color:var(--input);background-image:var(--ic),linear-gradient(var(--hover),var(--hover)),linear-gradient(var(--line-2),var(--line-2));background-repeat:no-repeat;background-position:11px center,0 0,36px 0;background-size:14px,36px 100%,1px 100%;padding-left:46px!important;font-size:13px}
+.addm .tp input+label,.addm .tp .vm-campo+label,.addm .tp .vm-end+label,.addm .tp .vm-gp+label{margin-top:12px}
+.addm .tp .vm-gp{margin:0 0 4px;font-size:12.5px;line-height:1.45;color:var(--text-2)}
+.addm .tp input+.vm-gp,.addm .tp .vm-campo+.vm-gp{margin-top:6px}
+.addm .tp .vm-gp a{color:var(--brand)}
+.vm-end{display:flex;align-items:center;gap:8px}
+.vm-end input{flex:1;min-width:0}
+.vm-end select{flex:2;min-width:0;height:38px;border:1px solid var(--brand);border-radius:4px;padding:0 8px;background:var(--input);color:var(--text)}
 .whatsnew .vm-lks{display:flex;justify-content:space-between;gap:14px}
+/* no telemóvel o domínio passa para a linha de baixo, para se ler inteiro */
+@media (max-width:520px){.vm-end{flex-wrap:wrap}.vm-end select{flex-basis:100%}}
+/* no telemóvel «Fazer upgrade» e «Escolher» não saem do ecrã (Silva, 30/11/2026): os planos ficam um por linha e, nas definições, o
+   botão passa para baixo, com o texto numa só linha */
+@media (max-width:640px){.plans .pg{grid-template-columns:1fr}}
+@media (max-width:520px){.cardrow:has(.btn.u),.ro:has(.btn.u),.sigbox .hdr,.ghd{flex-wrap:wrap}.cardrow:has(.btn.u) .tx{flex:1 1 150px;min-width:0}.pop:has(.btn.u){left:8px!important;max-width:calc(100vw - 16px)}}
 @keyframes vmbn{from{height:0;opacity:0}to{height:40px;opacity:1}}
 #app{transition:height .35s ease}
 `;

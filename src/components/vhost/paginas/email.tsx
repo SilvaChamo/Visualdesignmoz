@@ -2281,20 +2281,7 @@ function Migracoes() {
 function MigracaoForm({ tipo }: { tipo: 'importar' | 'exportar' }) {
   const vh = useVH();
   const { t, nav } = vh;
-  // vindo do «Adicionar conta» do VhostMail (Gmail): o endereço que a pessoa escreveu e o servidor do Gmail já vêm preenchidos
-  const origem = (() => {
-    try {
-      return tipo === 'importar' ? sessionStorage.getItem('vd-migrar-origem') || '' : '';
-    } catch {
-      return '';
-    }
-  })();
-  const [f, setF] = useState({ host: /@(gmail|googlemail)\.com$/i.test(origem) ? 'imap.gmail.com' : '', user: origem, senha: '', local: '', senhaLocal: '', inseguro: false });
-  useEffect(() => {
-    try {
-      sessionStorage.removeItem('vd-migrar-origem');
-    } catch {}
-  }, []);
+  const [f, setF] = useState({ host: '', user: '', senha: '', local: '', senhaLocal: '', inseguro: false });
   const set = (x: Partial<typeof f>) => setF({ ...f, ...x });
   return (
     <ComEmail>

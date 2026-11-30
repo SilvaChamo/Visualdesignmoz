@@ -4,6 +4,7 @@ export const mensagens_api: Record<string, string> = {
  "Só o administrador muda os acessos dos planos.": "Only the administrator changes plan access.",
  "Sem permissão para alterar contas.": "No permission to change accounts.",
  "Pedido inválido.": "Invalid request.",
+ "Pedido recusado.": "Request refused.",
  "A sua conta do site ainda não está ligada a uma conta do servidor.": "Your website account is not linked to a server account yet.",
  "nome de conta inválido": "invalid account name",
  "por agora só se alteram contas de teste (nome a começar por \"{0}\")": "for now only test accounts can be changed (name starting with \"{0}\")",

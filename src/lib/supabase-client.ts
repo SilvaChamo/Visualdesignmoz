@@ -354,9 +354,10 @@ export const auth = {
     return data
   },
 
-  // Logout
-  async signOut() {
-    const { error } = await supabase.auth.signOut()
+  // Logout. `so-este` (saída por inactividade): só este navegador; sem isso um aparelho parado terminava a sessão de quem estava a
+  // trabalhar noutro. O «Sair» termina em todos.
+  async signOut(onde?: 'so-este') {
+    const { error } = await supabase.auth.signOut(onde ? { scope: 'local' } : undefined)
     const { clearAllPanelClientCaches } = await import('@/lib/panel-session-cache-clear')
     clearAllPanelClientCaches()
     if (error) throw error

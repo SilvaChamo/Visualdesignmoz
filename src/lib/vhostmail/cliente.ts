@@ -811,6 +811,13 @@ export const CLIENTE_JS = String.raw`
         renderSide();
       }).catch(function(){});
   })();
+  /* «Adicionar conta» pelo seletor: a caixa (da própria conta, confirmada pelo servidor) passa logo para a barra, sem recarregar */
+  window.vhostmailJuntarConta=function(c){
+    c=String(c||'').toLowerCase();if(!c)return;
+    var L=contas();if(L.indexOf(c)<0){L.push(c);gravaContas(L)}
+    CONFIRMADAS=(CONFIRMADAS||[]).filter(function(y){return y!==c}).concat(c);
+    renderSide();
+  };
   var _rsCaixas=renderSide;
   renderSide=function(){
     _rsCaixas();
@@ -931,8 +938,8 @@ body.vm-rz iframe{pointer-events:none}
 /* a faixa do «sem ligação»: sem botões e a toda a largura */
 body.vm-off #banner{height:auto;min-height:40px;padding:6px 12px;text-align:center;line-height:1.3}
 body.vm-off #banner button{display:none}
-/* a selecção na lista é a direito, sem cantos redondos */
-.it.sel,.it.chk{border-radius:0}
+/* os fundos na lista são a direito, sem cantos redondos, com ou sem selecção (Silva, 30/11/2026) */
+.it{border-radius:0}
 /* «Resumo com IA» e «Traduzir» por baixo do título: ao lado apertavam-no em várias linhas */
 @media (min-width:901px){
   .rtitle{flex-wrap:wrap;gap:6px 16px}

@@ -85,6 +85,7 @@ import { profileAuthOrFilter } from '@/lib/profile-db';
 import { acrescentarIva, IVA_TAXA } from '@/lib/iva';
 import { CreditCard, Lock, AlertCircle, ShoppingCart, Globe, Server, Mail, Shield, Eye, EyeOff, Smartphone, Landmark, Briefcase, ShieldCheck, Zap, ArrowLeft, Info, Building2, Wallet, CheckCircle2, Paperclip, Trash2, User, Phone, MapPin, Map as MapaIcone, KeyRound, Wand2 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
+import { retirarAplicacoesDeCorreio } from '@/lib/vhostmail/app-retirar';
 
 type MetodoPagamento = 'stripe' | 'mpesa' | 'transferencia' | 'saldo';
 
@@ -545,6 +546,7 @@ export function CheckoutContent({ painel }: { painel?: CheckoutPainel } = {}) {
     if (nova.length < 6 || nova.length > 20) throw new Error('A palavra-passe deve ter entre 6 e 20 caracteres.');
     const { error } = await supabase.auth.updateUser({ password: nova });
     if (error) throw new Error(error.message);
+    await retirarAplicacoesDeCorreio();
     setAccountForm((f) => ({ ...f, password: '' }));
     setShowPassword(false);
   };
