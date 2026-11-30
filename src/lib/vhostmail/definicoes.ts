@@ -173,6 +173,9 @@ export const DEFINICOES_CSS = `
 .vm-form{margin-top:14px}
 .vm-datas{display:flex;flex-wrap:wrap;gap:12px}
 .vm-datas .fld{flex:1 1 140px}
+/* no telemóvel a fotografia não se achata e as escolhas de «Geral» ficam numa coluna */
+.sbody .bigav{flex:none}
+@media (max-width:600px){.sbody .gr{grid-template-columns:minmax(0,1fr)!important}}
 /* no telemóvel o botão passa para baixo do texto em vez de sair do ecrã */
 @media (max-width:600px){.sbody .cardrow{flex-wrap:wrap}.sbody .cardrow .tx{flex:1 1 150px;min-width:0}.sbody .sb>div{flex-wrap:wrap}}
 `;
