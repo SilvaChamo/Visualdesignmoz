@@ -126,7 +126,7 @@ export const CLIENTE_JS = String.raw`
       M=M.filter(function(m){return m._p!==p}).concat(novos);
       CHEIA=true;
       return novos;
-    }).catch(function(e){ERRO[k]=e.message||'Não foi possível ler a pasta.';CARR[k]=null;return []}).then(function(n){CARG[k]=false;renderAll();return n});
+    }).catch(function(e){ERRO[k]=e.message||'Não foi possível ler a pasta.';CARR[k]=null;return []}).then(function(n){CARG[k]=false;renderAll();if(k===S.folder)adiantar();return n});
     CARR[k]=pr;
     return pr;
   }
@@ -190,25 +190,43 @@ export const CLIENTE_JS = String.raw`
     var h=_mc(m);m.date=d0;m.att=a0;
     return h.replace(/<div class="mbody">[\s\S]*?<\/div>(?=\s*(?:<div class="mfiles">|<div class="mfoot">))/,function(){return '<div class="mbody vm-real">'+corpoHTML(m)+'</div>'});
   };
-  function abrirCorpo(m){
-    if(m._cor||!m._u||m._pedido)return;
+  /* «calada» = leitura de antemão: não marca como lida nem redesenha a lista. Devolve uma promessa (verdadeiro se leu) */
+  function abrirCorpo(m,calada){
+    if(m._cor||!m._u||m._pedido)return Promise.resolve(false);
     m._pedido=true;
-    api('ler',{pasta:m._p,uids:[m._u]}).then(function(r){
-      m._cor=r;m._pedido=false;
+    var pedida=m;
+    return api('ler',{pasta:m._p,uids:[m._u],naoLida:!!calada}).then(function(r){
+      /* a lista pode ter chegado de novo entretanto: o texto vai para a mensagem que lá está agora (ficava «A carregar…») */
+      pedida._pedido=false;m=get(pedida.id)||pedida;
+      m._cor=r;
       m.att=(r.anexos||[]).map(function(a){return {n:a.nome,s:tam(a.tam),i:a.i}});
       m._para=r.para;m._cc=r.cc;m._mid=r.mid;m._ref=r.ref;m.to=r.para||m.to;
       m.prev=m.prev||String(r.texto||'').replace(/\s+/g,' ').slice(0,160);
-      if(S.sel===m.id)renderRead();renderList();
-      if(m.f==='drafts'&&m._abrirRascunho){m._abrirRascunho=false;RASC={p:m._p,u:m._u};ANEX=[];openCompose({to:r.para||'',subj:m.subj==='(sem assunto)'?'':m.subj,body:r.html||String(r.texto||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\n/g,'<br>')})}
-      refPastas().catch(function(){});
-    }).catch(function(e){m._pedido=false;m._erro=e.message||'Não foi possível abrir a mensagem.';if(S.sel===m.id)renderRead()});
+      if(S.sel===m.id)renderRead();if(!calada)renderList();
+      if(m.f==='drafts'&&pedida._abrirRascunho){pedida._abrirRascunho=false;RASC={p:m._p,u:m._u};ANEX=[];openCompose({to:r.para||'',subj:m.subj==='(sem assunto)'?'':m.subj,body:r.html||String(r.texto||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\n/g,'<br>')})}
+      if(!calada)refPastas().catch(function(){});
+      return true;
+    }).catch(function(e){pedida._pedido=false;m=get(pedida.id)||pedida;if(!calada||S.sel===m.id){m._erro=e.message||'Não foi possível abrir a mensagem.';if(S.sel===m.id)renderRead()}return false});
+  }
+  /* para a mensagem abrir logo: o texto das 8 primeiras da pasta lê-se de antemão, uma de cada vez; à primeira falha pára */
+  var ADIANTA=false;
+  function adiantar(){
+    if(ADIANTA||document.hidden)return;
+    var m=visible().slice(0,8).filter(function(x){return x._u&&x.f!=='drafts'&&!x._cor&&!x._pedido&&!x._erro})[0];
+    if(!m)return;
+    ADIANTA=true;
+    abrirCorpo(m,true).then(function(leu){ADIANTA=false;if(leu)adiantar()});
   }
   var _om=openMail;
   openMail=function(id){
-    var m=get(id);
+    var m=get(id),nova=m&&m.unread;
     if(m&&m._u&&m.f==='drafts'){m._abrirRascunho=true;m.unread=false;abrirCorpo(m);S.sel=null;renderAll();return}
     _om(id);
-    if(m&&m._u){m._erro='';abrirCorpo(m)}
+    if(m&&m._u){
+      m._erro='';
+      if(nova&&(m._cor||m._pedido))marcaLida([m.id],true); /* o texto veio (ou vem) sem marcar como lida */
+      abrirCorpo(m);
+    }
   };
 
   /* ---- traduzir a mensagem para português (botão ao lado de «Resumo com IA») ---- */
