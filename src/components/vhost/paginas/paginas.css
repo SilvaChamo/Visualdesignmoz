@@ -9765,8 +9765,11 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
    width: auto
 }
 
+/* entre linhas: só o ícone e a seta, sem texto */
 .vh .vh-mailmarketing .rte-barra .relative select:not(#x):not(#y):not(#z) {
-   padding-left: calc(18px * var(--z, 1))
+   width: calc(42px * var(--z, 1));
+   padding-left: calc(24px * var(--z, 1));
+   padding-right: 0
 }
 
 /* barra do editor: sempre numa só linha (Silva, 01/12/2026) — os botões e as escolhas encolhem; num ecrã em que nem assim
