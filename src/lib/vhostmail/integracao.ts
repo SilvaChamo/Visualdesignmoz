@@ -506,9 +506,9 @@ body:not(.vm-bn-on) #app{height:calc(100vh - 40px)}
 body:not(.vm-bn-on) #drawer{top:40px}
 #banner{overflow:hidden;animation:vmbn .35s ease}
 .vm-minhas{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;max-height:200px;overflow-y:auto;padding:4px 0;background:var(--menu);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow)}
-.vm-minhas button{display:flex;align-items:center;gap:10px;width:100%;padding:6px 10px;color:var(--text);text-align:left;cursor:pointer}
+.vm-minhas button{display:flex;align-items:center;gap:8px;width:100%;padding:3px 10px;font-size:13px;color:var(--text);text-align:left;cursor:pointer}
 .vm-minhas button:hover{background:var(--hover)}
-.vm-minhas .av{width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:600;flex:none}
+.vm-minhas .av{width:20px;height:20px;font-size:11px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:600;flex:none}
 .vm-minhas .em{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* o texto de um botão fica sempre numa só linha (Silva, 30/11/2026); nos dois cartões de «Adicionar conta» a margem encolhe para caber */
 .btn{white-space:nowrap}
