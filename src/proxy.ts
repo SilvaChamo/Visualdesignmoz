@@ -79,6 +79,9 @@ function isPublicMarketingPath(pathname: string): boolean {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
+  // Aplicação instalável do VhostMail: o navegador pede o manifesto sem cookies; o matcher «/vhost(.*)» apanhava estes dois
+  // ficheiros e mandava-os para o login, por isso nunca se podia instalar
+  if (pathname === '/vhostmail.webmanifest' || pathname === '/vhostmail-sw.js') return NextResponse.next()
   const hostname = getRequestHostname(request.headers, request.url)
   const publicOrigin = getPublicSiteOrigin()
   const hostOnly = hostname.toLowerCase().split(':')[0]
