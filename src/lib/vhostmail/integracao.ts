@@ -9,6 +9,8 @@ export const INTEGRACAO_JS = String.raw`
 /* ===== VhostMail: ligação ao painel ===== */
 (function(){
   var C=window.VM_CFG||{};
+  /* «Mais», na barra lateral, começa fechado: quem precisar abre (Silva, 30/11/2026) */
+  S.showMore=false;renderSide();
   function painel(m){
     try{
       if(window.parent!==window){parent.postMessage({vhostmail:1,acao:m},location.origin);return}
