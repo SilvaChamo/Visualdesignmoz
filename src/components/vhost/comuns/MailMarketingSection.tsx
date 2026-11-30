@@ -14,7 +14,7 @@ import { MultiFileUpload } from "@/components/vhost/comuns/MultiFileUpload";
 import { SenderEmailSelector } from "@/components/vhost/comuns/SenderEmailSelector";
 import { EmailTemplates } from "@/components/vhost/comuns/EmailTemplates";
 import { fetchCompanyLogoUrl } from "@/components/vhost/comuns/CompanyLogoUpload";
-import { toast } from "sonner";
+import { toast, Toaster } from "sonner";
 import directAdminAPI from '@/lib/directadmin-hosting-api';
 import { adminListarSubscritores as listarSubscritores, adminAdicionarSubscritor as adicionarSubscritor, adminAtualizarSubscritor as atualizarSubscritor, adminRemoverSubscritor as removerSubscritor, adminListarListas as listarListas, adminCriarLista as criarLista, adminRemoverLista as removerLista, adminListarCampanhas as listarCampanhas, adminRemoverCampanha as removerCampanha } from '@/app/actions/mailmarketing';
 import { Spinner } from '@/components/ui/spinner';
@@ -214,6 +214,8 @@ export function MailMarketingSection({
 
   return (
     <div className="space-y-5 h-full overflow-auto">
+      {/* os avisos (guardado, erro) só aparecem se houver quem os mostre: o painel não tem */}
+      <Toaster position="top-center" richColors />
       <div className="relative min-h-full">
         <div className={`transition-all duration-300 ${activeTab === 'comp' ? 'block opacity-100 relative z-10' : 'hidden opacity-0 absolute inset-0 z-0 pointer-events-none'}`}>
           <MailMarketingComposer selectedSite={selectedSite} setSelectedSite={setSelectedSite} sites={pureSites} onGoToHistory={() => setActiveTab('camp')} currentUserEmail={currentUserEmail} listas={listas} setListas={setListas} campaignToResend={campaignToResend} setCampaignToResend={setCampaignToResend} isAdminAccount={isAdminAccount} />
