@@ -9829,7 +9829,7 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
    height: var(--h-input)
 }
 
-/* lista de contactos compacta, com as linhas alternadas branca e cinzenta (Silva, 01/12/2026).
+/* lista de contactos compacta (Silva, 01/12/2026).
    Só a lista (.mm-contactos): os templates do editor também são tabelas e não podem levar estas regras. */
 .vh .vh-mailmarketing .mm-contactos thead th:not(#x) {
    padding-top: calc(6px * var(--z, 1));
@@ -9839,14 +9839,6 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
 .vh .vh-mailmarketing .mm-contactos tbody>tr>td:not(#x) {
    padding-top: calc(3px * var(--z, 1));
    padding-bottom: calc(3px * var(--z, 1))
-}
-
-.vh .vh-mailmarketing .mm-contactos tbody>tr:nth-child(odd):not(#x) {
-   background-color: var(--card) !important
-}
-
-.vh .vh-mailmarketing .mm-contactos tbody>tr:nth-child(even):not(#x) {
-   background-color: var(--soft) !important
 }
 
 /* lista de contactos: no telemóvel fica como no computador e desliza na horizontal (Silva, 01/12/2026) */
@@ -9871,7 +9863,7 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
 
 /* o título «Acções» ao centro, por cima dos botões (Silva, 01/12/2026) */
 .vh .vh-mailmarketing .mm-contactos table th:last-child:not(#x):not(#y) {
-   text-align: center
+   text-align: center !important
 }
 
 /* editor: os templates são tabelas de e-mail e não levam o desenho das tabelas do painel (texto sem quebra de linha,
@@ -9893,6 +9885,23 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
 /* janelas do Mailmarketing (abrem fora do painel): os mesmos cantos de 4 px (Silva, 01/12/2026) */
 .mm-janela [class*="rounded"]:not([class*="rounded-full"]) {
    border-radius: 4px !important
+}
+
+/* o selector de listas, à mesma altura do «Opções» (um campo nunca é mais alto do que os botões) */
+.vh .vh-mailmarketing select.mm-filtro:not(#x):not(#y):not(#z) {
+   width: auto;
+   max-width: 60%
+}
+
+.vh .vh-mailmarketing .mm-contactos :is(select.mm-filtro, .dt-acoes>button):not(#x):not(#y):not(#z) {
+   height: calc(30px * var(--z, 1)) !important;
+   min-height: calc(30px * var(--z, 1)) !important
+}
+
+/* janela de escolha da lista: campos à altura dos botões */
+.vh .mm-escolha :is(select, input):not(#x):not(#y):not(#z) {
+   height: calc(34px * var(--z, 1)) !important;
+   min-height: calc(34px * var(--z, 1)) !important
 }
 
 /* dentro do painel nunca esqueletos (regra do Silva, 13/10/2026): os blocos a pulsar do Mailmarketing não se mostram */

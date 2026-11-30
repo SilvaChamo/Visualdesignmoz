@@ -3,7 +3,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { cacheService } from '@/lib/cache-service'
 import { domainAllowed, normalizeDomain, requireMailSession, type MailSession } from '@/lib/mailmarketing-acesso'
-import { clientContacts } from '@/lib/mailmarketing-contactos'
+import { clientContacts, contactLists } from '@/lib/mailmarketing-contactos'
+import { isEmail } from '@/lib/fila-de-envio'
 import { suppressedEmails } from '@/lib/fila-de-envio-servidor'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
@@ -474,6 +475,50 @@ export async function adminAdicionarSubscritor(dados: { email: string, full_name
         console.error('ERRO CRÍTICO NO SERVIDOR:', error.message);
         throw error;
     }
+}
+
+// Vários contactos para uma lista de uma vez (selecção em massa e importação CSV): quem já está no domínio ganha a lista
+// sem perder as outras; os novos criam-se. Ficam de fora os endereços inválidos, repetidos, anulados ou devolvidos.
+export async function adminAtribuirLista(dominio: string, lista: string, contactos: { email: string, full_name?: string }[]) {
+    const session = await resolveSession()
+    if (!session) throw new Error('Não autorizado.')
+
+    const domain = normalizeDomain(dominio)
+    const name = (lista || '').trim()
+    if (!domain || !domainAllowed(session, domain)) throw new Error('Domínio fora do seu acesso.')
+    if (!name) throw new Error('Nome da lista em falta.')
+
+    const blocked = await suppressedEmails(domain).catch(() => new Set<string>())
+    const pedidos = new Map<string, string>()
+    for (const c of contactos) {
+        const email = String(c.email || '').toLowerCase().trim()
+        if (isEmail(email) && !blocked.has(email)) pedidos.set(email, pedidos.get(email) || c.full_name || '')
+    }
+
+    const existentes = (await clientContacts(domain)).filter((c) => pedidos.has(c.email.toLowerCase()))
+    const agora = new Date().toISOString()
+    for (let i = 0; i < existentes.length; i += 20) {
+        const feitos = await Promise.all(existentes.slice(i, i + 20).map((c) => supabaseAdmin
+            .from('newsletter_subscribers')
+            .update({ metadata: { panel: PANEL_SCOPE_CLIENT, domain, lists: mergeLists(contactLists(c), [name]) }, updated_at: agora })
+            .eq('id', c.id)))
+        if (feitos.some((r) => r.error)) throw new Error('Erro ao actualizar contactos.')
+    }
+
+    const jaHa = new Set(existentes.map((c) => c.email.toLowerCase()))
+    const novos = [...pedidos].filter(([email]) => !jaHa.has(email)).map(([email, full_name]) => (
+        { email, full_name, metadata: { panel: PANEL_SCOPE_CLIENT, domain, lists: [name] }, updated_at: agora }))
+    for (let i = 0; i < novos.length; i += 500) {
+        const { error } = await supabaseAdmin.from('newsletter_subscribers').insert(novos.slice(i, i + 500))
+        if (error) {
+            console.error('Erro ao adicionar contactos:', error.message)
+            throw new Error('Erro ao adicionar contactos.')
+        }
+    }
+
+    await supabaseAdmin.from('mailmarketing_lists').upsert({ domain, name }, { onConflict: 'domain,name', ignoreDuplicates: true })
+    cacheService.clearPattern('mailmarketing_subs_')
+    return { feitos: pedidos.size, ignorados: contactos.length - pedidos.size }
 }
 
 export async function adminRemoverSubscritor(id: string, dominio: string) {

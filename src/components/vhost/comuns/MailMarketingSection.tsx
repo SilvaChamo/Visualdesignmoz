@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { guardarNaMemoria, naMemoria } from '@/components/vhost/carga';
+import { useVH } from '@/components/vhost/context';
+import { DataTable } from '@/components/vhost/paginas/componentes';
 import { createPortal } from 'react-dom';
 import { Plus, Trash2, RefreshCw, Send, Newspaper, File as FileIcon, LayoutTemplate, History as HistoryIcon, Pencil, BarChart3, Check, AlertTriangle, Mail, Upload } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -16,7 +18,7 @@ import { EmailTemplates } from "@/components/vhost/comuns/EmailTemplates";
 import { fetchCompanyLogoUrl } from "@/components/vhost/comuns/CompanyLogoUpload";
 import { toast, Toaster } from "sonner";
 import directAdminAPI from '@/lib/directadmin-hosting-api';
-import { adminListarSubscritores as listarSubscritores, adminAdicionarSubscritor as adicionarSubscritor, adminAtualizarSubscritor as atualizarSubscritor, adminRemoverSubscritor as removerSubscritor, adminListarListas as listarListas, adminCriarLista as criarLista, adminRemoverLista as removerLista, adminListarCampanhas as listarCampanhas, adminRemoverCampanha as removerCampanha } from '@/app/actions/mailmarketing';
+import { adminListarSubscritores as listarSubscritores, adminAdicionarSubscritor as adicionarSubscritor, adminAtualizarSubscritor as atualizarSubscritor, adminRemoverSubscritor as removerSubscritor, adminListarListas as listarListas, adminCriarLista as criarLista, adminRemoverLista as removerLista, adminListarCampanhas as listarCampanhas, adminRemoverCampanha as removerCampanha, adminAtribuirLista as atribuirLista } from '@/app/actions/mailmarketing';
 import { Spinner } from '@/components/ui/spinner';
 
 const CORES_PALETA = [
@@ -652,6 +654,41 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
   );
 }
 
+/** Escolha da lista, na janela do painel: para os contactos assinalados ou para o ficheiro que se vai importar */
+function EscolherLista({ titulo, botao, listas, inicial, onEscolher }: { titulo: string, botao: string, listas: string[], inicial: string, onEscolher: (lista: string) => void }) {
+  const { t, closeM } = useVH();
+  const [lista, setLista] = useState(inicial);
+  const [nova, setNova] = useState('');
+  return (
+    <form className="mm-escolha" onSubmit={(e) => {
+      e.preventDefault();
+      const nome = (lista || nova).trim();
+      if (!nome) return;
+      closeM();
+      onEscolher(nome);
+    }}>
+      <h3><i className="fa-solid fa-list-check" /> {t(titulo)}</h3>
+      <div className="f">
+        <label>{t('Lista')}</label>
+        <select value={lista} onChange={(e) => setLista(e.target.value)}>
+          {listas.map(l => <option key={l} value={l}>{l}</option>)}
+          <option value="">{t('Nova lista…')}</option>
+        </select>
+      </div>
+      {!lista && (
+        <div className="f">
+          <label>{t('Nome da nova lista')}</label>
+          <input autoFocus required data-ic="lista" value={nova} onChange={(e) => setNova(e.target.value)} />
+        </div>
+      )}
+      <div className="mfoot">
+        <button type="button" className="btn g" onClick={closeM}>{t('Cancelar')}</button>
+        <button type="submit" className="btn r">{t(botao)}</button>
+      </div>
+    </form>
+  );
+}
+
 function MailMarketingContacts({ currentUserEmail, selectedSite, setSelectedSite, sites, listas, setListas, searchTerm, setSearchTerm, isActive }: { currentUserEmail?: string, selectedSite: string, setSelectedSite: (s: string) => void, sites: any[], listas: string[], setListas?: React.Dispatch<React.SetStateAction<string[]>>, searchTerm: string, setSearchTerm: (value: string) => void, isActive: boolean }) {
   const chave = `mm:contactos:${currentUserEmail || ''}|${selectedSite}`;
   const [lidos, gravarSubs] = useGuardado<any[]>(chave);
@@ -660,11 +697,9 @@ function MailMarketingContacts({ currentUserEmail, selectedSite, setSelectedSite
   const [loading, setLoading] = useState(false); // só durante a importação de um CSV
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingSub, setEditingSub] = useState<any>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [selectedSubscriberIds, setSelectedSubscriberIds] = useState<string[]>([]);
+  const vh = useVH();
   const [activeListTab, setActiveListTab] = useState('Todos');
-  const [bulkRemoving, setBulkRemoving] = useState(false);
-  const itemsPerPage = 10;
+  const listaImportar = useRef('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // A descrição desta secção passa a viver na barra principal do painel (em
@@ -711,30 +746,18 @@ function MailMarketingContacts({ currentUserEmail, selectedSite, setSelectedSite
         return;
       }
 
-      const targetList = prompt("Qual o nome da lista para onde quer importar estes emails?", "Emails Importados");
-      if (!targetList) return;
-
-      let successCount = 0;
-      const promises = [];
-      
+      const targetList = listaImportar.current;
+      const contactos: { email: string, full_name: string }[] = [];
       for (let i = 1; i < lines.length; i++) {
         if (!lines[i].trim()) continue;
         const columns = parseCSVLine(lines[i]);
         const email = columns[emailIndex];
-        const name = nameIndex !== -1 ? columns[nameIndex] : '';
-        
-        if (email && email.includes('@')) {
-           promises.push(adicionarSubscritor({
-             email,
-             full_name: name,
-             domain: selectedSite,
-             list: targetList
-           }).then(res => { if(res) successCount++; }).catch(() => {}));
-        }
+        if (email && email.includes('@')) contactos.push({ email, full_name: nameIndex !== -1 ? columns[nameIndex] || '' : '' });
       }
-      
-      await Promise.all(promises);
-      toast.success(`Foram importados ${successCount} emails com sucesso!`);
+
+      const { feitos, ignorados } = await atribuirLista(selectedSite, targetList, contactos);
+      setListas?.(prev => [...new Set([...prev, targetList])]);
+      toast.success(`Foram importados ${feitos} emails para a lista «${targetList}».` + (ignorados ? ` Ficaram de fora ${ignorados} (inválidos, repetidos ou anulados).` : ''));
       fetchSubs();
     } catch (err) {
       toast.error("Ocorreu um erro ao processar o CSV.");
@@ -761,136 +784,88 @@ function MailMarketingContacts({ currentUserEmail, selectedSite, setSelectedSite
     (!searchTerm || s.email.toLowerCase().includes(searchTerm.toLowerCase())) &&
     (activeListTab === 'Todos' || getContactLists(s).includes(activeListTab))
   );
-  const totalPages = Math.ceil(filteredSubscribers.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const currentItems = filteredSubscribers.slice(startIndex, startIndex + itemsPerPage);
-
-  // Muda de lista/pesquisa -> a página e a selecção anteriores deixam de fazer
-  // sentido (podiam apontar para linhas que já não estão visíveis).
-  useEffect(() => {
-    setCurrentPage(1);
-    setSelectedSubscriberIds([]);
-  }, [activeListTab, searchTerm]);
-
-  const allCurrentSelected = currentItems.length > 0 && currentItems.every(s => selectedSubscriberIds.includes(s.id));
-  const toggleSelectAll = () => {
-    setSelectedSubscriberIds(prev =>
-      allCurrentSelected ? prev.filter(id => !currentItems.some(s => s.id === id)) : [...new Set([...prev, ...currentItems.map(s => s.id)])]
-    );
-  };
-  const toggleSelectOne = (id: string) => {
-    setSelectedSubscriberIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
-  };
 
   const handleDelete = async (id: string) => {
     if (!confirm("Remover email?")) return;
     try { await removerSubscritor(id, selectedSite); fetchSubs(); } catch (e) { toast.error("Erro ao remover"); }
   };
 
-  const handleBulkDelete = async () => {
-    if (selectedSubscriberIds.length === 0) return;
-    if (!confirm(`Remover ${selectedSubscriberIds.length} email(s) seleccionado(s)?`)) return;
-    setBulkRemoving(true);
+  // os contactos aparecem logo na lista e gravam-se por trás
+  const atribuirSeleccionados = async (ids: string[], lista: string) => {
+    const antes = subscribers;
+    const escolhidos = antes.filter(s => ids.includes(s.id));
+    gravarSubs(antes.map(s => ids.includes(s.id) ? { ...s, metadata: { ...s.metadata, lists: [...new Set([...getContactLists(s), lista])] } } : s));
     try {
-      await Promise.all(selectedSubscriberIds.map(id => removerSubscritor(id, selectedSite)));
-      setSelectedSubscriberIds([]);
-      toast.success('Contactos removidos.');
+      await atribuirLista(selectedSite, lista, escolhidos.map(s => ({ email: s.email })));
+      setListas?.(prev => [...new Set([...prev, lista])]);
+      toast.success(`${escolhidos.length} contacto(s) na lista «${lista}».`);
       fetchSubs();
-    } catch (e) {
-      toast.error('Erro ao remover os emails seleccionados');
-    } finally {
-      setBulkRemoving(false);
+    } catch (error: any) {
+      gravarSubs(antes);
+      toast.error(error.message || "Erro ao atribuir à lista");
     }
   };
 
-  return (
-    <div className="w-full flex flex-col gap-3 animate-in fade-in duration-500">
-      {/* Cabeçalho: tabs de listas em vez do título/subtítulo (a descrição
-          agora vive na barra principal do painel, ver useAdminSectionChrome
-          acima) — cada lista é uma tab, "Todos" mostra tudo. */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-gray-200 dark:border-zinc-800">
-        <div className="flex items-center gap-5 overflow-x-auto">
-          {['Todos', ...listas].map(tab => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setActiveListTab(tab)}
-              className={`relative pt-2 pb-3 text-sm font-medium whitespace-nowrap transition-colors ${
-                activeListTab === tab
-                  ? 'text-red-600 dark:text-red-400'
-                  : 'text-gray-500 dark:text-zinc-400 hover:text-gray-700 dark:hover:text-zinc-200'
-              }`}
-            >
-              {tab}
-              {activeListTab === tab && (
-                <span className="absolute inset-x-0 -bottom-px h-0.5 bg-red-600 dark:bg-red-500" />
-              )}
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-2 pb-3">
-          {selectedSubscriberIds.length > 0 && (
-            <Button variant="outline" size="sm" onClick={handleBulkDelete} disabled={bulkRemoving} className="h-9 border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-950/30 rounded-md">
-              <Trash2 className="w-4 h-4 mr-2" />
-              Remover ({selectedSubscriberIds.length})
-            </Button>
-          )}
-          <Button variant="outline" size="sm" onClick={() => fetchSubs()} className="h-9 w-9 p-0 border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 rounded-md" title="Actualizar">
-            <RefreshCw className="w-4 h-4" />
-          </Button>
-          <input type="file" accept=".csv" className="hidden" ref={fileInputRef} onChange={handleCsvUpload} />
-          <Button variant="outline" size="sm" disabled={loading} onClick={() => fileInputRef.current?.click()} className="h-9 border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 rounded-md hidden sm:flex">
-            <Upload className="w-4 h-4 mr-2" />
-            Importar CSV
-          </Button>
-          <Button size="sm" onClick={() => { setEditingSub(null); setShowAddForm(true); }} className="h-9 bg-black hover:bg-red-600 text-white rounded-md">
-            <Plus className="w-4 h-4 sm:mr-2" />
-            <span className="hidden sm:inline">Adicionar</span>
-          </Button>
-        </div>
-      </div>
+  const pedirListaParaAtribuir = (ids: string[]) => vh.openM(
+    <EscolherLista titulo="Atribuir à lista" botao="Atribuir" listas={listas} inicial={listas[0] || ''} onEscolher={(lista) => atribuirSeleccionados(ids, lista)} />
+  );
 
-      {/* Vercel Style Table */}
+  const pedirListaParaImportar = () => vh.openM(
+    <EscolherLista titulo="Importar para a lista" botao="Escolher ficheiro CSV" listas={listas}
+      inicial={listas.includes(activeListTab) ? activeListTab : listas[0] || ''}
+      onEscolher={(lista) => { listaImportar.current = lista; fileInputRef.current?.click(); }} />
+  );
+
+  const handleBulkDelete = async (ids: string[]) => {
+    if (!ids.length || !confirm(`Remover ${ids.length} email(s) seleccionado(s)?`)) return;
+    try {
+      await Promise.all(ids.map(id => removerSubscritor(id, selectedSite)));
+      toast.success('Contactos removidos.');
+    } catch (e) {
+      toast.error('Erro ao remover os emails seleccionados');
+    }
+    fetchSubs();
+  };
+
+  const etiqueta = (texto: string) => <span key={texto} className="px-2.5 py-0.5 bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 rounded-full text-xs font-medium">{texto}</span>;
+
+  return (
+    <div className="mm-contactos">
+      <input type="file" accept=".csv" className="hidden" ref={fileInputRef} onChange={handleCsvUpload} />
+      {/* a lista padrão do painel: selector à esquerda, «Opções» à direita, páginas em baixo à direita */}
       {lidos && (
-        <div className="border border-gray-200 dark:border-zinc-800 rounded-md bg-white dark:bg-zinc-900 overflow-x-auto shadow-sm mm-contactos">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-gray-50/80 dark:bg-zinc-800/60 border-b border-gray-200 dark:border-zinc-800">
-              <tr>
-                <th className="px-5 py-2.5 w-8">
-                  <Checkbox checked={allCurrentSelected} onCheckedChange={toggleSelectAll} aria-label="Seleccionar todos" />
-                </th>
-                <th className="px-5 py-2.5 font-medium text-gray-500 dark:text-zinc-400">Email</th>
-                <th className="px-5 py-2.5 font-medium text-gray-500 dark:text-zinc-400">Domínio</th>
-                <th className="px-5 py-2.5 font-medium text-gray-500 dark:text-zinc-400">Lista</th>
-                <th className="px-5 py-2.5 font-medium text-gray-500 dark:text-zinc-400 text-right">Acções</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-zinc-800">
-              {currentItems.map(sub => (
-                <tr key={sub.id} className="hover:bg-gray-50/50 dark:hover:bg-zinc-800/40 transition-colors border-b border-gray-100 dark:border-zinc-800 last:border-0">
-                  <td className="px-5 py-2.5">
-                    <Checkbox checked={selectedSubscriberIds.includes(sub.id)} onCheckedChange={() => toggleSelectOne(sub.id)} aria-label={`Seleccionar ${sub.email}`} />
-                  </td>
-                  <td className="px-5 py-2.5 font-medium text-gray-900 dark:text-white">{sub.email}</td>
-                  <td className="px-5 py-2.5" data-label="Domínio"><span className="px-2.5 py-0.5 bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 rounded-full text-xs font-medium">{sub.metadata?.domain || '-'}</span></td>
-                  <td className="px-5 py-2.5" data-label="Lista">
-                    <div className="flex flex-wrap gap-1">
-                      {getContactLists(sub).map(l => (
-                        <span key={l} className="px-2.5 py-0.5 bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 rounded-full text-xs font-medium">{l}</span>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="px-5 py-2.5">
-                    <div className="flex justify-center gap-2">
-                    <button onClick={() => { setEditingSub(sub); setShowAddForm(true); }} className="p-1.5 text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white rounded-md transition-colors"><Pencil size={14} /></button>
-                    <button onClick={() => handleDelete(sub.id)} className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 text-gray-500 dark:text-zinc-400 hover:text-red-600 rounded-md transition-colors"><Trash2 size={14} /></button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable<any>
+          id="mm-contactos"
+          rows={filteredSubscribers}
+          rowKey={(s) => s.id}
+          search={(s) => s.email}
+          umaLinha
+          empilhar={false}
+          empty="Ainda não há contactos"
+          cabecalho={
+            <select className="mm-filtro" aria-label={vh.t('Lista')} value={activeListTab} onChange={(e) => setActiveListTab(e.target.value)}>
+              {['Todos', ...listas].map(l => <option key={l} value={l}>{l}</option>)}
+            </select>
+          }
+          bulk={[
+            { t: 'Adicionar contacto', fa: 'fa-plus', sempre: true, run: () => { setEditingSub(null); setShowAddForm(true); } },
+            { t: 'Importar CSV', fa: 'fa-upload', sempre: true, inativo: loading, run: pedirListaParaImportar },
+            { t: 'Actualizar', fa: 'fa-rotate', sempre: true, run: () => { fetchSubs(); } },
+            { t: 'Atribuir à lista', fa: 'fa-list-check', run: pedirListaParaAtribuir },
+            { t: 'Remover', fa: 'fa-trash', run: handleBulkDelete },
+          ]}
+          cols={[
+            { k: 'email', t: 'Email', sort: (s) => s.email, cell: (s) => <span className="font-medium">{s.email}</span> },
+            { k: 'dominio', t: 'Domínio', cell: (s) => etiqueta(s.metadata?.domain || '-') },
+            { k: 'lista', t: 'Lista', cell: (s) => <div className="flex gap-1">{getContactLists(s).map(etiqueta)}</div> },
+          ]}
+          actions={(s) => (
+            <div className="flex justify-center gap-2">
+              <button title={vh.t('Editar')} aria-label={vh.t('Editar')} onClick={() => { setEditingSub(s); setShowAddForm(true); }} className="p-1.5 text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white rounded-md transition-colors"><Pencil size={14} /></button>
+              <button title={vh.t('Remover')} aria-label={vh.t('Remover')} onClick={() => handleDelete(s.id)} className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 text-gray-500 dark:text-zinc-400 hover:text-red-600 rounded-md transition-colors"><Trash2 size={14} /></button>
+            </div>
+          )}
+        />
       )}
       <ContactFormModal
         open={showAddForm}
