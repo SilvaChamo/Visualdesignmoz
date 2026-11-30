@@ -118,6 +118,8 @@ export const INGLES: Record<string, string> = {
   'Criar a senha de aplicação': 'Create the app password',
   '(pede a verificação em dois passos).': '(requires 2-Step Verification).',
   'Senha desta caixa': 'Password of this mailbox',
+  'Mostrar a senha': 'Show the password',
+  'Ocultar a senha': 'Hide the password',
   'Trazer os e-mails': 'Bring the e-mails',
   'A copiar o Gmail para esta caixa. Pode continuar a trabalhar.': 'Copying Gmail into this mailbox. You can keep working.',
   'Escreva o endereço do Gmail': 'Enter your Gmail address',
