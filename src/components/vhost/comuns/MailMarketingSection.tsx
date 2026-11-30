@@ -915,7 +915,7 @@ function MailMarketingContacts({ selectedSite, setSelectedSite, sites, listas, s
                 </td>
                 <td className="px-5 py-2.5">
                   <div className="flex justify-end gap-2">
-                  <button onClick={() => { setEditingSub(sub); setShowAddForm(true); }} className="p-1.5 hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white rounded-md transition-colors"><Pencil size={14} /></button>
+                  <button onClick={() => { setEditingSub(sub); setShowAddForm(true); }} className="p-1.5 text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white rounded-md transition-colors"><Pencil size={14} /></button>
                   <button onClick={() => handleDelete(sub.id)} className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 text-gray-500 dark:text-zinc-400 hover:text-red-600 rounded-md transition-colors"><Trash2 size={14} /></button>
                   </div>
                 </td>
