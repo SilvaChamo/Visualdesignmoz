@@ -9706,9 +9706,21 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
    .vh .vh-mailmarketing button:is([class*="uppercase"], [class*="h-8"], [class*="h-9"]) {
       text-transform: none !important;
       letter-spacing: normal !important;
-      font-size: calc(13px * var(--fs, 1)) !important;
+      font-size: calc(12px * var(--fs, 1)) !important;
       font-weight: 600 !important;
-      min-height: calc(34px * var(--z, 1))
+      min-height: calc(30px * var(--z, 1))
+   }
+
+   /* botões médios/pequenos, proporcionais (Silva, 01/12/2026); a barra do editor tem a sua medida */
+   .vh .vh-mailmarketing button:is([class*="uppercase"], [class*="h-8"], [class*="h-9"]):not([class*="underline"], .rte-barra button) {
+      height: calc(30px * var(--z, 1)) !important;
+      padding-left: calc(10px * var(--z, 1)) !important;
+      padding-right: calc(10px * var(--z, 1)) !important
+   }
+
+   .vh .vh-mailmarketing button[class~="w-9"] {
+      width: calc(30px * var(--z, 1)) !important;
+      padding: 0 !important
    }
 
    .vh .vh-mailmarketing button:is([class*="bg-slate-800"], [class*="bg-black"]) {
@@ -9743,14 +9755,14 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
    }
 }
 
-/* Mailmarketing: campos com a altura dos botões e letra de 13 px (Silva, 01/12/2026: campos exagerados) */
+/* Mailmarketing: campos com a altura dos botões e letra de 12,5 px (Silva, 01/12/2026: campos e botões exagerados) */
 .vh .vh-mailmarketing {
-   --h-input: calc(34px * var(--z, 1));
-   --h-campo: calc(34px * var(--z, 1))
+   --h-input: calc(30px * var(--z, 1));
+   --h-campo: calc(30px * var(--z, 1))
 }
 
 .vh .vh-mailmarketing :is(select, input:not([type=checkbox]):not([type=radio]), textarea):not(#x):not(#y):not(#z) {
-   font-size: calc(13px * var(--z, 1))
+   font-size: calc(12.5px * var(--z, 1))
 }
 
 /* escolhas da barra do editor e do remetente: à largura do texto, com a seta junto da borda (o valor ficava escondido) */
@@ -9799,6 +9811,12 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
    position: fixed;
    top: auto;
    left: auto
+}
+
+@media(max-width:768px) {
+   .vh .vh-mailmarketing .rte-barra .rte-paleta {
+      right: calc(8px * var(--z, 1))
+   }
 }
 
 .vh .vh-mailmarketing .mm-remetente select:not(#x):not(#y):not(#z) {
