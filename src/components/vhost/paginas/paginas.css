@@ -9861,9 +9861,17 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
    padding-left: calc(8px * var(--z, 1))
 }
 
-/* o título «Acções» ao centro, por cima dos botões (Silva, 01/12/2026) */
-.vh .vh-mailmarketing .mm-contactos table th:last-child:not(#x):not(#y) {
-   text-align: center !important
+/* a coluna «Lista» fica com o espaço que sobra, para as acções irem para o fim */
+.vh .vh-mailmarketing .mm-contactos table :is(th, td):nth-last-child(2):not(#x) {
+   width: 100%
+}
+
+/* a coluna das acções no fim da lista, por baixo do «Opções», com o título ao centro dos botões (Silva, 01/12/2026) */
+.vh .vh-mailmarketing .mm-contactos table :is(th, td):last-child:not(#x):not(#y) {
+   width: 1px;
+   text-align: center !important;
+   padding-left: calc(8px * var(--z, 1));
+   padding-right: calc(4px * var(--z, 1))
 }
 
 /* editor: os templates são tabelas de e-mail e não levam o desenho das tabelas do painel (texto sem quebra de linha,
@@ -9890,7 +9898,8 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
 /* o selector de listas, à mesma altura do «Opções» (um campo nunca é mais alto do que os botões) */
 .vh .vh-mailmarketing select.mm-filtro:not(#x):not(#y):not(#z) {
    width: auto;
-   max-width: 60%
+   max-width: 60%;
+   border: 1px solid var(--line) !important
 }
 
 .vh .vh-mailmarketing .mm-contactos :is(select.mm-filtro, .dt-acoes>button):not(#x):not(#y):not(#z) {
