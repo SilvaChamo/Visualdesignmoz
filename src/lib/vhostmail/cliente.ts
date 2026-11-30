@@ -811,6 +811,13 @@ export const CLIENTE_JS = String.raw`
         renderSide();
       }).catch(function(){});
   })();
+  /* «Adicionar conta» pelo seletor: a caixa (da própria conta, confirmada pelo servidor) passa logo para a barra, sem recarregar */
+  window.vhostmailJuntarConta=function(c){
+    c=String(c||'').toLowerCase();if(!c)return;
+    var L=contas();if(L.indexOf(c)<0){L.push(c);gravaContas(L)}
+    CONFIRMADAS=(CONFIRMADAS||[]).filter(function(y){return y!==c}).concat(c);
+    renderSide();
+  };
   var _rsCaixas=renderSide;
   renderSide=function(){
     _rsCaixas();

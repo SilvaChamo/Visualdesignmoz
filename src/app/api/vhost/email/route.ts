@@ -10,7 +10,8 @@ import { allocateEmailQuotas, type EmailQuotaChange } from '@/lib/email-quota-al
 import { limiteQuotasDasCaixasMb, verificarSomaQuotas } from '@/lib/email-quota-plan-limit';
 import { esquecerLeitura, lerServidor, type LeituraServidor } from '@/lib/vhost-servidor';
 import { lerRegisto, montarDados } from '@/lib/vhost-dados';
-import { COPIAR_PY, FERIAS_PY, RASTREIO_PY, VHOST_DIR } from '@/lib/vhost-email-scripts';
+import { FERIAS_PY, RASTREIO_PY, VHOST_DIR } from '@/lib/vhost-email-scripts';
+import { iniciarMigracao } from '@/lib/migracao-email';
 
 export const dynamic = 'force-dynamic';
 
@@ -706,26 +707,7 @@ export async function POST(req: NextRequest) {
       if (!HOST.test(host) || /^(localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return recusa('Servidor inválido (ex.: mail.exemplo.com).');
       if (!user || user.length > 200 || /\s/.test(user)) return recusa('Utilizador do outro servidor inválido.');
       if (!c.senha || !c.senhaLocal || /[\r\n]/.test(String(c.senha) + String(c.senhaLocal))) return recusa('Escreva as duas palavras-passe.');
-      const id = new Date().toISOString().replace(/\D/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6);
-      const fora = { host, user, senha: String(c.senha), inseguro: !!c.inseguro };
-      const aqui = { host: '127.0.0.1', user: local + '@' + d, senha: String(c.senhaLocal), local: true };
-      const cfg = {
-        id,
-        tipo,
-        origem: tipo === 'importar' ? user : local + '@' + d,
-        destino: tipo === 'importar' ? local + '@' + d : user,
-        servidorOrigem: tipo === 'importar' ? host : 'este servidor',
-        servidorDestino: tipo === 'importar' ? 'este servidor' : host,
-        o: tipo === 'importar' ? fora : aqui,
-        d: tipo === 'importar' ? aqui : fora,
-      };
-      const P = `${VHOST_DIR}/imapsync`;
-      const f = `${P}/${conta}/${id}.cfg`;
-      await executeServerCommand(
-        `mkdir -p ${P}/${conta} && chmod 700 ${VHOST_DIR} ${P} ${P}/${conta} && echo ${b64(COPIAR_PY)} | base64 -d > ${P}/copiar.py && chmod 700 ${P}/copiar.py && ` +
-          `(umask 077; echo ${b64(JSON.stringify(cfg))} | base64 -d > ${f}) && (nohup python3 ${P}/copiar.py ${f} >/dev/null 2>&1 &) ; echo ok`,
-        { timeoutMs: 30_000 },
-      );
+      const id = await iniciarMigracao(conta, d, { tipo, local, host, user, senha: String(c.senha), senhaLocal: String(c.senhaLocal), inseguro: !!c.inseguro });
       return resposta({ ok: true }, false, { id });
     }
     case 'migracao-parar': {

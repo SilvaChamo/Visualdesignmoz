@@ -39,18 +39,6 @@ function Vhostmail({ pasta, conta }: { pasta: PastaVhostmail; conta: string }) {
       const d = e.data as { vhostmail?: number; acao?: string } | null;
       if (!d?.vhostmail || typeof d.acao !== 'string') return;
       if (d.acao === 'voltar') nav('/utilizador/email');
-      else if (d.acao === 'criar') nav('/utilizador/email/nova');
-      else if (d.acao === 'migrar') nav('/utilizador/imapsync');
-      else if (d.acao.startsWith('gmail:')) {
-        // o endereço que a pessoa escreveu no «Adicionar conta» (Gmail) segue para a migração, que o traz preenchido
-        const end = d.acao.slice(6).trim().toLowerCase();
-        if (/^[^\s@,;:"'<>()]+@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i.test(end)) {
-          try {
-            sessionStorage.setItem('vd-migrar-origem', end);
-          } catch {}
-          nav('/utilizador/imapsync/importar');
-        }
-      }
       else if (d.acao.startsWith('abrir:')) {
         const end = d.acao.slice(6).trim().toLowerCase();
         if (/^[^\s@,;:"'<>()]+@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i.test(end)) nav(vhostmailPath('entrada', end));
