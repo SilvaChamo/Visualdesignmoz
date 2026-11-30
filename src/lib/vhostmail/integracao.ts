@@ -218,6 +218,9 @@ export const INTEGRACAO_JS = String.raw`
   });
   /* letra da conta */
   var av=document.querySelector('.uav');if(av&&ME)av.textContent=ME.charAt(0).toUpperCase();
+  if(av)av.setAttribute('data-tip','Conta');
+  /* o seletor de aplicações fica depois do nome VhostMail (Silva, 30/11/2026) */
+  var cab=document.querySelector('#side .shead'),sel=cab&&cab.querySelector('.appsw');if(sel)cab.appendChild(sel);
   /* barra lateral compacta (como a do Entrecampos): ao passar o rato num ícone, o nome sai à direita, colado à barra.
      Fica por cima de tudo (position:fixed) porque a lista da barra tem scroll e cortaria uma dica normal. */
   (function(){
@@ -497,6 +500,9 @@ export const INTEGRACAO_CSS = String.raw`
 #ubar .ui2{width:30px;padding:0}
 #ubar .ui2 svg{width:17px;height:17px}
 #ubar .uav{width:24px;height:24px;font-size:12px;padding:0}
+/* seta discreta ao lado do avatar: diz que abre um menu (também recebe o clique) */
+#ubar .uav{position:relative;margin-right:16px}
+#ubar .uav::after{content:'';position:absolute;left:100%;top:50%;margin:-4px 0 0 5px;width:4px;height:4px;border:solid #aaa;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
 #app{height:calc(100vh - 80px)}
 body.nobanner #app{height:calc(100vh - 40px)}
 #drawer{top:80px}
