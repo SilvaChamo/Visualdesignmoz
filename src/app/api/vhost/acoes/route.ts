@@ -338,6 +338,8 @@ export async function POST(req: NextRequest) {
 
               if (authUserId) {
                 await sb.auth.admin.updateUserById(authUserId, { password: s });
+                const { retirarAplicacoes } = await import('@/lib/vhostmail/app-sessao');
+                await retirarAplicacoes(authUserId).catch(() => {});
               } else {
                 // a conta ainda não tem login do site (ex.: mltmark, vinda do servidor sem compra no site): cria-o já
                 // com esta palavra-passe, para a conta poder entrar (Silva, 17/10/2026)

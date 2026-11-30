@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requirePanelBootstrapAccess } from '@/lib/panel-api-auth';
+import { acessoCorreio } from '@/lib/vhostmail/app-sessao';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 import { MAX_TOTAL, traduzir, type Res } from '@/lib/traduzir-texto';
 
 export async function POST(req: NextRequest) {
-  const auth = await requirePanelBootstrapAccess();
+  const auth = await acessoCorreio();
   if ('error' in auth) return NextResponse.json({ erro: 'Inicie sessão no painel.' }, { status: auth.error.status });
   let b: { textos?: unknown; para?: unknown };
   try {

@@ -12,6 +12,8 @@ import { esquecerLeitura, lerServidor, type LeituraServidor } from '@/lib/vhost-
 import { lerRegisto, montarDados } from '@/lib/vhost-dados';
 import { FERIAS_PY, RASTREIO_PY, VHOST_DIR } from '@/lib/vhost-email-scripts';
 import { iniciarMigracao } from '@/lib/migracao-email';
+import { acessoCorreio } from '@/lib/vhostmail/app-sessao';
+import { emailNaApp } from '@/lib/vhostmail/app-rotas';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,8 +49,9 @@ const webmailAqui = new Map<string, { sim: boolean; sub: boolean; ate: number }>
 type Sessao = { userId: string; email: string; role: string };
 type Extra = { listas?: Record<string, string[]>; ferias?: { d: string; acc: string; de: string; ate: string; msg: string; ativa?: boolean }[] };
 
-async function sessao(): Promise<{ s: Sessao } | { erro: NextResponse }> {
-  const auth = await requirePanelBootstrapAccess();
+/** `daApp`: o pedido é um dos dois que a aplicação VhostMail faz (emailNaApp) e aceita a sessão dela */
+async function sessao(daApp: boolean): Promise<{ s: Sessao } | { erro: NextResponse }> {
+  const auth = daApp ? await acessoCorreio() : await requirePanelBootstrapAccess();
   if ('error' in auth) return { erro: NextResponse.json({ erro: 'Inicie sessão no site.' }, { status: auth.error.status }) };
   return { s: { userId: auth.user.id, email: auth.user.email || '', role: auth.user.role } };
 }
@@ -100,9 +103,9 @@ async function correrFerias() {
 }
 
 export async function GET(req: NextRequest) {
-  const r = await sessao();
-  if ('erro' in r) return r.erro;
   const sp = req.nextUrl.searchParams;
+  const r = await sessao(emailNaApp.GET(sp));
+  if ('erro' in r) return r.erro;
   const conta = sp.get('conta') || '';
   const d = (sp.get('d') || '').toLowerCase();
   const srv = await lerServidor();
@@ -260,14 +263,14 @@ export async function GET(req: NextRequest) {
 type Corpo = { acao: string; conta: string; dominio: string; [k: string]: unknown };
 
 export async function POST(req: NextRequest) {
-  const r = await sessao();
-  if ('erro' in r) return r.erro;
   let c: Corpo;
   try {
     c = (await req.json()) as Corpo;
   } catch {
     return NextResponse.json({ erro: 'Pedido inválido.' }, { status: 400 });
   }
+  const r = await sessao(emailNaApp.POST(c?.acao));
+  if ('erro' in r) return r.erro;
   const conta = String(c.conta || '');
   const d = String(c.dominio || '').toLowerCase();
   const srv = await lerServidor();

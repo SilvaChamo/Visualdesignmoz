@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requirePanelBootstrapAccess } from '@/lib/panel-api-auth';
+import { acessoCorreio } from '@/lib/vhostmail/app-sessao';
 import { executeServerCommand } from '@/lib/server-ssh-exec';
 import { CAIXA_PY } from '@/lib/vhostmail/servidor';
 import { contaDaCaixa, EMAIL_RE, podeVer, type Sessao } from '@/lib/vhostmail/acesso';
@@ -24,7 +24,7 @@ const SO_LEITURA = new Set(['pastas', 'lista', 'ler', 'original']);
 const ACOES = new Set(['pastas', 'lista', 'ler', 'original', 'marcar', 'mover', 'apagar', 'criarPasta', 'enviar', 'agendar', 'rascunho', 'gmail']);
 
 async function sessao(): Promise<{ s: Sessao } | { erro: NextResponse }> {
-  const auth = await requirePanelBootstrapAccess();
+  const auth = await acessoCorreio();
   if ('error' in auth) return { erro: NextResponse.json({ erro: 'Inicie sessão no painel.' }, { status: auth.error.status }) };
   return { s: { userId: auth.user.id, email: auth.user.email || '', role: auth.user.role } };
 }

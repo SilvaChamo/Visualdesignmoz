@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requirePanelBootstrapAccess } from '@/lib/panel-api-auth';
+import { acessoCorreio } from '@/lib/vhostmail/app-sessao';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,7 +41,7 @@ const TAREFA: Record<string, string> = {
 };
 
 export async function POST(req: NextRequest) {
-  const auth = await requirePanelBootstrapAccess();
+  const auth = await acessoCorreio();
   if ('error' in auth) return NextResponse.json({ erro: 'Inicie sessão no painel.' }, { status: auth.error.status });
   const cfConta = process.env.CLOUDFLARE_ACCOUNT_ID;
   const cfToken = process.env.CLOUDFLARE_AI_TOKEN;

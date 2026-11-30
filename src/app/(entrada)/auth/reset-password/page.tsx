@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase-client'
 import { useI18n } from '@/lib/i18n'
 import { CampoFlutuante, ForcaSenha, OlhoSenha, botaoCls, ligacaoCls, subtituloCls, tituloCls, formularioCls } from '@/components/auth/campos'
 import { authErrorBoxClass } from '@/components/auth/auth-styles'
+import { retirarAplicacoesDeCorreio } from '@/lib/vhostmail/app-retirar';
 
 export default function ResetPasswordPage() {
   const { t } = useI18n()
@@ -59,6 +60,7 @@ export default function ResetPasswordPage() {
       if (updateError) throw updateError
 
       setSucesso(true)
+      await retirarAplicacoesDeCorreio()
       await supabase.auth.signOut()
       setTimeout(() => router.push('/login?reset=success'), 3000)
     } catch (err: unknown) {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { checkAndRegisterLoginAttempt, loginRateLimitKey, mensagemBloqueio } from '@/lib/login-rate-limit';
 import { requirePanelBootstrapAccess } from '@/lib/panel-api-auth';
+import { retirarAplicacoes } from '@/lib/vhostmail/app-sessao';
 import { getDaSyncAdmin } from '@/lib/da-sync-schema';
 import { acessoConta, donoDaConta, perfilDaConta } from '@/lib/vhost-conta-cliente';
 
@@ -101,6 +102,8 @@ export async function POST(req: NextRequest) {
       if (errAntiga) return NextResponse.json({ erro: 'A palavra-passe anterior não está certa.' }, { status: 400 });
     }
     const { error } = await q.sb.auth.admin.updateUserById(q.uid, { password: nova });
+    // palavra-passe nova: as aplicações VhostMail instaladas noutros aparelhos deixam de entrar
+    if (!error) await retirarAplicacoes(q.uid, true).catch((e) => console.error('[vhost/perfil] Não foi possível desligar as aplicações:', e?.message));
     return error ? NextResponse.json({ erro: 'Não foi possível mudar a palavra-passe.' }, { status: 500 }) : NextResponse.json({ ok: true });
   }
   if (c.acao === 'email') {

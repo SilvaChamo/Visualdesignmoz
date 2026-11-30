@@ -18,10 +18,21 @@ export const INTEGRACAO_JS = String.raw`
     else if(String(m).indexOf('abrir:')===0)location.href='/api/vhost/vhostmail?app=1&conta='+encodeURIComponent(String(m).slice(6));
   }
   /* Sair: o utilizador já está dentro do painel, por isso volta logo às Contas de e-mail (sem a pergunta de «iniciar sessão novamente»).
-     Apanha-se na janela, antes de qualquer outro tratamento do clique, em todos os botões Sair (barra de cima, menu, definições). */
+     Apanha-se na janela, antes de qualquer outro tratamento do clique, em todos os botões Sair (barra de cima, menu, definições).
+     Na aplicação instalada, «Sair» desliga a própria aplicação: a sessão dela e o correio guardado neste computador. */
+  function sair(){
+    var app=false;try{app=window.top===window&&window.matchMedia('(display-mode: standalone)').matches}catch(e){}
+    if(!app){painel('voltar');return}
+    pedeSessaoDaApp('sair').then(function(r){
+      if(!r.ok)throw new Error();
+      return window.caches?Promise.all([caches.delete('vm-corpo'),caches.delete('vhostmail-pagina')]):null;
+    }).then(function(){painel('voltar')}).catch(function(){toast('Não foi possível sair. Verifique a ligação e tente outra vez.')});
+  }
+  /* a sessão própria da aplicação instalada (src/lib/vhostmail/app-sessao.ts) */
+  function pedeSessaoDaApp(acao){return fetch('/api/vhost/vhostmail/app',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({acao:acao})})}
   showLogin=function(){painel('voltar')};
   window.addEventListener('click',function(e){
-    if(e.target&&e.target.closest&&e.target.closest('[data-act=logout]')){e.stopImmediatePropagation();e.preventDefault();painel('voltar')}
+    if(e.target&&e.target.closest&&e.target.closest('[data-act=logout]')){e.stopImmediatePropagation();e.preventDefault();sair()}
   },true);
   /* Adicionar ou criar conta: o que o maquete simulava passa a fazer de verdade com o painel.
      - «Adicionar conta»: abre outra caixa que esta sessão já vê (o servidor confirma; não é preciso senha)
@@ -390,7 +401,11 @@ export const INTEGRACAO_JS = String.raw`
        (o armazenamento é o mesmo); se voltar a oferecer a instalação é porque foi desinstalada */
     function marca(sim){try{if(sim)localStorage.setItem('vm-app-instalada','1');else localStorage.removeItem('vm-app-instalada')}catch(e){}}
     function jaInstalada(){if(instalada())return true;try{return localStorage.getItem('vm-app-instalada')==='1'}catch(e){return false}}
-    if(instalada())marca(true);
+    /* ao abrir como aplicação (ou ao instalar), com o painel aberto, o servidor dá-lhe a sessão dela: fica ligada mesmo que o painel
+       termine a sua (Silva, 30/11/2026) */
+    function ligaApp(){if(sozinho&&instalada()){marca(true);pedeSessaoDaApp('ligar').catch(function(){})}}
+    ligaApp();
+    try{window.matchMedia('(display-mode: standalone)').addEventListener('change',ligaApp)}catch(e){}
     var JA='O VhostMail já está instalado: abra-o pelo menu de aplicações';
     function instrucoes(){
       var ua=navigator.userAgent,ios=/iphone|ipad|ipod/i.test(ua),mac=/Macintosh/.test(ua)&&!/Chrome|Edg/.test(ua);
@@ -414,7 +429,7 @@ export const INTEGRACAO_JS = String.raw`
       };
     }
     window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();pi=e;marca(false);if(sozinho&&/[?&]instalar=1/.test(location.search)&&!instalada())modalInstalar()});
-    window.addEventListener('appinstalled',function(){pi=null;marca(true);toast('VhostMail instalado: abra-o pelo menu de aplicações')});
+    window.addEventListener('appinstalled',function(){pi=null;marca(true);if(sozinho)pedeSessaoDaApp('ligar').catch(function(){});toast('VhostMail instalado: abra-o pelo menu de aplicações')});
     /* aberto de propósito para instalar e o navegador não ofereceu (já instalado ou sem suporte): diz que já está, ou como se faz */
     if(sozinho&&/[?&]instalar=1/.test(location.search))setTimeout(function(){if(pi||instalada()||document.querySelector('.ov'))return;if(jaInstalada())toast(JA);else modalInstrucoes()},3500);
     function instalar(){

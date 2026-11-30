@@ -100,6 +100,10 @@ export async function PATCH(request: NextRequest) {
   if (updateError) {
     return NextResponse.json({ error: updateError.message }, { status: 500 });
   }
+  if (password) {
+    const { retirarAplicacoes } = await import('@/lib/vhostmail/app-sessao');
+    await retirarAplicacoes(user.id, true).catch(() => {});
+  }
 
   if (nome !== undefined || emailChanged) {
     await saveProfileForAuthUser(admin, user.id, {

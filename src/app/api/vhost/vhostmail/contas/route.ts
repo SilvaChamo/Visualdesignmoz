@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requirePanelBootstrapAccess } from '@/lib/panel-api-auth';
+import { acessoCorreio } from '@/lib/vhostmail/app-sessao';
 import { caixasDaSessao, EMAIL_RE } from '@/lib/vhostmail/acesso';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
  *  • `validas`: dos endereços de `ver` (lembrados neste navegador, que pode ter sido usado por outra conta), os que esta sessão pode abrir
  */
 export async function GET(req: NextRequest) {
-  const auth = await requirePanelBootstrapAccess();
+  const auth = await acessoCorreio();
   if ('error' in auth) return NextResponse.json({ erro: 'Inicie sessão no painel.' }, { status: auth.error.status });
   const sp = req.nextUrl.searchParams;
   const aberta = (sp.get('aberta') || '').trim().toLowerCase();

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requirePanelBootstrapAccess } from '@/lib/panel-api-auth';
+import { acessoCorreio } from '@/lib/vhostmail/app-sessao';
 import { EMAIL_RE, podeVer } from '@/lib/vhostmail/acesso';
 import { avisar, chavePublica, guardarSubscricao, removerSubscricao } from '@/lib/vhost-push';
 
@@ -16,7 +16,7 @@ const HTTPS = /^https:\/\/[^\s]{8,600}$/;
 const B64U = /^[A-Za-z0-9_-]{16,200}$/;
 
 async function sessao() {
-  const auth = await requirePanelBootstrapAccess();
+  const auth = await acessoCorreio();
   if ('error' in auth) return { erro: NextResponse.json({ erro: 'Inicie sessão no painel.' }, { status: auth.error.status }) };
   return { s: { userId: auth.user.id, email: auth.user.email || '', role: auth.user.role } };
 }

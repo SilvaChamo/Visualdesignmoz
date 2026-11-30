@@ -804,8 +804,9 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
     esquecerTemas();
     tirarEntrada();
     try {
-      // o correio guardado para o VhostMail sem ligação sai deste aparelho (as acções por enviar ficam para a próxima entrada)
-      await Promise.all(['vm-corpo', 'vhostmail-pagina'].map((n) => caches.delete(n)));
+      // o correio guardado para o VhostMail sem ligação sai deste aparelho (as acções por enviar ficam para a próxima entrada).
+      // Com a aplicação instalada fica: o painel não mexe nela (Silva, 30/11/2026)
+      if (localStorage.getItem('vm-app-instalada') !== '1') await Promise.all(['vm-corpo', 'vhostmail-pagina'].map((n) => caches.delete(n)));
     } catch {}
     try {
       await auth.signOut(onde);
