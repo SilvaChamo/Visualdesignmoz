@@ -9769,6 +9769,35 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
    padding-left: calc(18px * var(--z, 1))
 }
 
+/* barra do editor: sempre numa só linha (Silva, 01/12/2026) — os botões e as escolhas encolhem; num ecrã em que nem assim
+   cabe, desliza na horizontal. A paleta de cores passa a "fixed" para a barra que desliza não a cortar */
+.vh .vh-mailmarketing .rte-barra {
+   --h-input: calc(28px * var(--z, 1));
+   --h-campo: calc(28px * var(--z, 1));
+   flex-wrap: nowrap;
+   overflow-x: auto;
+   scrollbar-width: thin
+}
+
+.vh .vh-mailmarketing .rte-barra>button:not(#x) {
+   flex: 0 1 calc(26px * var(--z, 1));
+   min-width: calc(22px * var(--z, 1));
+   height: var(--h-input);
+   min-height: var(--h-input)
+}
+
+.vh .vh-mailmarketing .rte-barra>select:not(#x):not(#y):not(#z) {
+   flex: 0 1 auto;
+   min-width: calc(76px * var(--z, 1));
+   max-width: calc(124px * var(--z, 1))
+}
+
+.vh .vh-mailmarketing .rte-barra .rte-paleta {
+   position: fixed;
+   top: auto;
+   left: auto
+}
+
 .vh .vh-mailmarketing .mm-remetente select:not(#x):not(#y):not(#z) {
    height: calc(var(--h-input) - 2px);
    min-height: calc(var(--h-input) - 2px)

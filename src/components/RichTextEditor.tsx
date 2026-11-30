@@ -547,7 +547,7 @@ export function RichTextEditor({ value, onChange, placeholder, className, style,
                     </button>
                     {/* Palette */}
                     {isColorPickerOpen && (
-                        <div className="absolute top-full left-0 mt-1 p-2 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg shadow-xl grid grid-cols-5 gap-1 z-50 w-[140px]">
+                        <div className="rte-paleta absolute top-full left-0 mt-1 p-2 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg shadow-xl grid grid-cols-5 gap-1 z-50 w-[140px]">
                             {[
                                 "#000000", "#434343", "#666666", "#999999", "#b7b7b7",
                                 "#cccccc", "#d9d9d9", "#efefef", "#f3f3f3", "#ffffff",
