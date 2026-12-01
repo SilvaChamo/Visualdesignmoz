@@ -548,7 +548,12 @@ pontos um a um — o Silva já teve de os repetir várias vezes.
     numa coluna, a toda a largura**.
   - Ficam de fora só as barras de ferramentas (editor, gestor de ficheiros), separadores, interruptores (Visual | HTML)
     e botões colados a um campo.
-- **Listas numa só coluna**: cada linha é um bloco — caixa de seleção e dado principal em cima; as outras informações
+- **Listas no telemóvel como no computador, a deslizar na horizontal** (Silva, 01/12/2026: «a lista de contactos no mobile
+  manter como está no computador, com deslize horizontal activo em listas; deve ser uma regra»): a tabela mantém colunas e
+  linhas (cada linha numa só linha, sem partir texto) e quem a envolve tem `overflow-x: auto`; a página não desliza.
+  **Substitui a regra dos blocos a seguir** em listas novas ou alteradas. Aplicada na lista de contactos do Mailmarketing; as
+  outras listas do painel ainda empilham em blocos.
+- **(substituída a 01/12/2026) Listas numa só coluna**: cada linha é um bloco — caixa de seleção e dado principal em cima; as outras informações
   por baixo, cada uma com o nome da coluna; os botões da linha no fundo do bloco, com a regra dos botões acima. No
   VisualHost o `DataTable` empilha por defeito (`empilhar`, classe `dt-empilhar`).
 - **O "⋯" da linha é vertical e sem contorno**; o menu abre para dentro do ecrã (nunca cortado) e os ícones das opções

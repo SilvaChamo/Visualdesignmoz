@@ -196,7 +196,7 @@ export function fechadoAteConfirmar(s: St, id: string, lv: Level = s.level): boo
 }
 /** A página `id` da Gestão está escondida pelo plano da conta que se vê (Admin › Acessos por plano)? Só vale para
  *  contas de clientes (cliente/profissional): administradores e revendedores vêem sempre tudo. */
-const EMAIL_SEMPRE = new Set(['email', 'webmail']);
+const EMAIL_SEMPRE = new Set(['email', 'webmail', 'roundcube']);
 export const ocultoNoPlano = (s: St, id: string, lv: Level = s.level) => {
   if (lv !== 'utilizador') return false;
   const a = acctOf(s);

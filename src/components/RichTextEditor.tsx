@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Italic, List, ListOrdered, Indent, Outdent, Image as ImageIcon, Trash2, ZoomIn, ZoomOut, AlignCenter, AlignLeft, AlignRight, Link as LinkIcon, Unlink, ArrowUpDown } from "lucide-react";
+import { Italic, List, ListOrdered, Indent, Outdent, Image as ImageIcon, Trash2, ZoomIn, ZoomOut, AlignCenter, AlignLeft, AlignRight, Link as LinkIcon, Unlink } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { toast } from "sonner";
@@ -410,7 +410,7 @@ export function RichTextEditor({ value, onChange, placeholder, className, style,
             className={cn("flex flex-col bg-white dark:bg-zinc-900 overflow-hidden transition-all relative", className)}
         >
             {/* Toolbar */}
-            <div className="flex items-center gap-0 px-1 py-1 border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 sticky top-0 z-30 flex-wrap">
+            <div data-ic-sem className="rte-barra flex items-center gap-0 px-1 py-1 border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 sticky top-0 z-30 flex-wrap">
                 {/* Font Family Selector */}
                 <select
                     value={activeStyles.fontName || ""}
@@ -480,8 +480,12 @@ export function RichTextEditor({ value, onChange, placeholder, className, style,
 
                 {/* Line Spacing */}
                 <div className="relative group shrink-0 flex items-center" title="Espaçamento entre linhas">
-                   <ArrowUpDown className="w-3 h-3 text-slate-400 absolute left-1 pointer-events-none" />
+                   {/* ícone de espaçamento entre linhas: setas para cima e para baixo ao lado das linhas */}
+                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="w-4 h-4 text-slate-500 dark:text-zinc-400 absolute left-1.5 pointer-events-none">
+                       <path d="M11 6h10M11 12h10M11 18h10M5 4v16M2 7l3-3 3 3M2 17l3 3 3-3" />
+                   </svg>
                     <select
+                        aria-label="Espaçamento entre linhas"
                         onMouseDown={() => saveSelection()}
                         onChange={(e) => {
                             const val = e.target.value;
@@ -508,7 +512,7 @@ export function RichTextEditor({ value, onChange, placeholder, className, style,
                         }}
                         className="h-7 w-14 text-[11px] font-bold border border-slate-200 dark:border-zinc-700 dark:bg-zinc-800 rounded text-slate-600 dark:text-zinc-300 pl-4 pr-1 outline-none hover:border-emerald-500 hover:text-emerald-700 transition-all cursor-pointer appearance-none shrink-0"
                     >
-                        <option value="">Espaç.</option>
+                        <option value="" hidden></option>
                         <option value="1.0">1.0</option>
                         <option value="1.15">1.15</option>
                         <option value="1.5">1.5</option>
@@ -547,7 +551,7 @@ export function RichTextEditor({ value, onChange, placeholder, className, style,
                     </button>
                     {/* Palette */}
                     {isColorPickerOpen && (
-                        <div className="absolute top-full left-0 mt-1 p-2 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg shadow-xl grid grid-cols-5 gap-1 z-50 w-[140px]">
+                        <div className="rte-paleta absolute top-full left-0 mt-1 p-2 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg shadow-xl grid grid-cols-5 gap-1 z-50 w-[140px]">
                             {[
                                 "#000000", "#434343", "#666666", "#999999", "#b7b7b7",
                                 "#cccccc", "#d9d9d9", "#efefef", "#f3f3f3", "#ffffff",

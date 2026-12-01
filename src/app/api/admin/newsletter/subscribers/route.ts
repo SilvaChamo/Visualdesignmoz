@@ -7,8 +7,16 @@ const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
 const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
-export async function GET(request: Request) {
+// um revendedor não vê, acrescenta nem apaga os subscritores da VisualDesign
+async function requireAdmin() {
     const auth = await requireAdminOrReseller();
+    if ('error' in auth) return auth;
+    if (auth.user.role !== 'admin') return { error: NextResponse.json({ error: 'Acesso restrito a administradores' }, { status: 403 }) };
+    return auth;
+}
+
+export async function GET(request: Request) {
+    const auth = await requireAdmin();
     if ('error' in auth) return auth.error;
 
     const { searchParams } = new URL(request.url);
@@ -30,7 +38,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-    const auth = await requireAdminOrReseller();
+    const auth = await requireAdmin();
     if ('error' in auth) return auth.error;
 
     try {
@@ -59,7 +67,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-    const auth = await requireAdminOrReseller();
+    const auth = await requireAdmin();
     if ('error' in auth) return auth.error;
 
     const { searchParams } = new URL(request.url);

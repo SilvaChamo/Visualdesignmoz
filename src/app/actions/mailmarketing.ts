@@ -2,9 +2,10 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { cacheService } from '@/lib/cache-service'
-import { requirePanelBootstrapAccess } from '@/lib/panel-api-auth'
-import { listMirrorWebsites, listMirrorWebsitesForClientUser } from '@/lib/panel-mirror-read'
-import { isEmailPlanPackage } from '@/lib/email-plans'
+import { domainAllowed, normalizeDomain, requireMailSession, type MailSession } from '@/lib/mailmarketing-acesso'
+import { clientContacts, contactLists } from '@/lib/mailmarketing-contactos'
+import { isEmail } from '@/lib/fila-de-envio'
+import { suppressedEmails } from '@/lib/fila-de-envio-servidor'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -17,54 +18,9 @@ const CAMP_CACHE_TTL_MS = 60_000
 // com as politicas limitadas para admin.
 const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey)
 
-const normalizeDomain = (value?: string | null) =>
-    (value || '')
-        .toLowerCase()
-        .trim()
-        .replace(/^https?:\/\//, '')
-        .replace(/^www\./, '')
-        .replace(/^mail\./, '')
-        .replace(/\/.*$/, '');
-
-type MailmarketingSession = { email: string; isAdmin: boolean; allowedDomains: Set<string> }
-
-// Nunca confiar em domain/ownerEmail vindos do cliente — cada conta (admin,
-// revendedor, ou "manager"/conta profissional) só pode ver e alterar os seus
-// próprios contactos e campanhas. Resolve sempre a sessão autenticada e os
-// domínios que ela realmente possui antes de tocar em qualquer dado.
-async function resolveSession(): Promise<MailmarketingSession | null> {
-    // requirePanelBootstrapAccess() é o único helper que também reconhece o
-    // papel "client" (contas do portal em /cliente, distintas de "manager" —
-    // conta profissional) — requireAdminOrReseller()/requireAdminResellerOrManager()
-    // rejeitam "client" com 403, o que bloquearia o Mailmarketing dessas contas.
-    const auth = await requirePanelBootstrapAccess()
-    if ('error' in auth) return null
-
-    const email = (auth.user.email || '').toLowerCase().trim()
-    if (!email) return null
-
-    if (auth.user.role === 'admin') {
-        return { email, isAdmin: true, allowedDomains: new Set() }
-    }
-
-    const sites = auth.user.role === 'reseller'
-        ? await listMirrorWebsites({ role: 'reseller', userId: auth.user.id })
-        : await listMirrorWebsitesForClientUser(auth.user.id, email) // 'manager' e 'client'
-
-    // Domínios do plano "Email Básico" (sem hospedagem real) só dão direito a
-    // Webmail — o plano não inclui Mail Marketing.
-    const allowedDomains = new Set(
-        (sites || [])
-            .filter((s: any) => !isEmailPlanPackage(s.package))
-            .map((s: any) => normalizeDomain(s.domain))
-            .filter(Boolean)
-    )
-    return { email, isAdmin: false, allowedDomains }
-}
-
-function domainAllowed(session: MailmarketingSession, domain: string): boolean {
-    if (session.isAdmin) return true
-    return session.allowedDomains.has(normalizeDomain(domain))
+async function resolveSession(): Promise<MailSession | null> {
+    const auth = await requireMailSession()
+    return 'error' in auth ? null : auth.session
 }
 
 export async function adminListarSubscritores(dominio?: string) {
@@ -84,27 +40,17 @@ export async function adminListarSubscritores(dominio?: string) {
     if (cached) return cached as any[];
 
     try {
-        // Filtrar já na query (usa o índice idx_subscribers_email_unique_by_scope) em vez
-        // de trazer a tabela toda e filtrar em JS — reduz o tempo de resposta real.
-        let query = supabaseAdmin
-            .from('newsletter_subscribers')
-            .select('id, email, full_name, metadata, created_at, updated_at')
-            .eq('metadata->>panel', PANEL_SCOPE_CLIENT)
-            .order('created_at', { ascending: false })
-
-        if (requestedDomain) {
-            query = query.eq('metadata->>domain', requestedDomain);
+        // quem anulou a subscrição ou foi devolvido sai das listas (continua registado, para não voltar a receber)
+        const contacts = await clientContacts(requestedDomain || undefined);
+        const blocked = new Map<string, Set<string>>();
+        for (const domain of new Set(contacts.map((c) => c.metadata?.domain || ''))) {
+            // antes de a fila existir na base de dados, a lista aparece inteira
+            blocked.set(domain, await suppressedEmails(domain).catch(() => new Set<string>()));
         }
+        const data = contacts.filter((c) => !blocked.get(c.metadata?.domain || '')?.has(c.email.toLowerCase()));
 
-        const { data, error } = await query;
-
-        if (error) {
-            console.error('ERRO AO FILTRAR POR DOMINIO:', error.message);
-            return [];
-        }
-
-        cacheService.set(cacheKey, data || [], SUBS_CACHE_TTL_MS);
-        return data || [];
+        cacheService.set(cacheKey, data, SUBS_CACHE_TTL_MS);
+        return data;
     } catch (error) {
         console.error('Erro no Server Action adminListarSubscritores:', error);
         return [];
@@ -452,6 +398,11 @@ export async function adminAdicionarSubscritor(dados: { email: string, full_name
             throw new Error(validation.error || 'Email inválido');
         }
 
+        const blocked = await suppressedEmails(normalizedDomain).catch(() => new Set<string>());
+        if (blocked.has(normalizedEmail)) {
+            throw new Error('Este endereço anulou a subscrição ou foi devolvido: não pode voltar à lista.');
+        }
+
         // Verificar se email já existe APENAS NESTE DOMÍNIO
         const { data: existingInDomain, error: checkError } = await supabaseAdmin
             .from('newsletter_subscribers')
@@ -524,6 +475,50 @@ export async function adminAdicionarSubscritor(dados: { email: string, full_name
         console.error('ERRO CRÍTICO NO SERVIDOR:', error.message);
         throw error;
     }
+}
+
+// Vários contactos para uma lista de uma vez (selecção em massa e importação CSV): quem já está no domínio ganha a lista
+// sem perder as outras; os novos criam-se. Ficam de fora os endereços inválidos, repetidos, anulados ou devolvidos.
+export async function adminAtribuirLista(dominio: string, lista: string, contactos: { email: string, full_name?: string }[]) {
+    const session = await resolveSession()
+    if (!session) throw new Error('Não autorizado.')
+
+    const domain = normalizeDomain(dominio)
+    const name = (lista || '').trim()
+    if (!domain || !domainAllowed(session, domain)) throw new Error('Domínio fora do seu acesso.')
+    if (!name) throw new Error('Nome da lista em falta.')
+
+    const blocked = await suppressedEmails(domain).catch(() => new Set<string>())
+    const pedidos = new Map<string, string>()
+    for (const c of contactos) {
+        const email = String(c.email || '').toLowerCase().trim()
+        if (isEmail(email) && !blocked.has(email)) pedidos.set(email, pedidos.get(email) || c.full_name || '')
+    }
+
+    const existentes = (await clientContacts(domain)).filter((c) => pedidos.has(c.email.toLowerCase()))
+    const agora = new Date().toISOString()
+    for (let i = 0; i < existentes.length; i += 20) {
+        const feitos = await Promise.all(existentes.slice(i, i + 20).map((c) => supabaseAdmin
+            .from('newsletter_subscribers')
+            .update({ metadata: { panel: PANEL_SCOPE_CLIENT, domain, lists: mergeLists(contactLists(c), [name]) }, updated_at: agora })
+            .eq('id', c.id)))
+        if (feitos.some((r) => r.error)) throw new Error('Erro ao actualizar contactos.')
+    }
+
+    const jaHa = new Set(existentes.map((c) => c.email.toLowerCase()))
+    const novos = [...pedidos].filter(([email]) => !jaHa.has(email)).map(([email, full_name]) => (
+        { email, full_name, metadata: { panel: PANEL_SCOPE_CLIENT, domain, lists: [name] }, updated_at: agora }))
+    for (let i = 0; i < novos.length; i += 500) {
+        const { error } = await supabaseAdmin.from('newsletter_subscribers').insert(novos.slice(i, i + 500))
+        if (error) {
+            console.error('Erro ao adicionar contactos:', error.message)
+            throw new Error('Erro ao adicionar contactos.')
+        }
+    }
+
+    await supabaseAdmin.from('mailmarketing_lists').upsert({ domain, name }, { onConflict: 'domain,name', ignoreDuplicates: true })
+    cacheService.clearPattern('mailmarketing_subs_')
+    return { feitos: pedidos.size, ignorados: contactos.length - pedidos.size }
 }
 
 export async function adminRemoverSubscritor(id: string, dominio: string) {

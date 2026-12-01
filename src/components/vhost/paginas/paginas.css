@@ -9706,9 +9706,21 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
    .vh .vh-mailmarketing button:is([class*="uppercase"], [class*="h-8"], [class*="h-9"]) {
       text-transform: none !important;
       letter-spacing: normal !important;
-      font-size: calc(13px * var(--fs, 1)) !important;
+      font-size: calc(12px * var(--fs, 1)) !important;
       font-weight: 600 !important;
-      min-height: calc(34px * var(--z, 1))
+      min-height: calc(30px * var(--z, 1))
+   }
+
+   /* botões médios/pequenos, proporcionais (Silva, 01/12/2026); a barra do editor tem a sua medida */
+   .vh .vh-mailmarketing button:is([class*="uppercase"], [class*="h-8"], [class*="h-9"]):not([class*="underline"], .rte-barra button) {
+      height: calc(30px * var(--z, 1)) !important;
+      padding-left: calc(10px * var(--z, 1)) !important;
+      padding-right: calc(10px * var(--z, 1)) !important
+   }
+
+   .vh .vh-mailmarketing button[class~="w-9"] {
+      width: calc(30px * var(--z, 1)) !important;
+      padding: 0 !important
    }
 
    .vh .vh-mailmarketing button:is([class*="bg-slate-800"], [class*="bg-black"]) {
@@ -9743,54 +9755,162 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
    }
 }
 
-/* no telemóvel, a lista de contactos em blocos (regra do painel): a caixa e o e-mail em cima, o resto por baixo com o nome
-   da coluna e os botões no fundo do bloco, lado a lado */
+/* Mailmarketing: campos com a altura dos botões e letra de 12,5 px (Silva, 01/12/2026: campos e botões exagerados) */
+.vh .vh-mailmarketing {
+   --h-input: calc(30px * var(--z, 1));
+   --h-campo: calc(30px * var(--z, 1))
+}
+
+.vh .vh-mailmarketing :is(select, input:not([type=checkbox]):not([type=radio]), textarea):not(#x):not(#y):not(#z) {
+   font-size: calc(12.5px * var(--z, 1))
+}
+
+/* escolhas da barra do editor e do remetente: à largura do texto, com a seta junto da borda (o valor ficava escondido) */
+.vh .vh-mailmarketing :is(.rte-barra, .mm-remetente) select:not(#x):not(#y):not(#z) {
+   padding-left: calc(6px * var(--z, 1));
+   padding-right: calc(20px * var(--z, 1));
+   background-position: right calc(6px * var(--z, 1)) center;
+   background-size: calc(10px * var(--z, 1))
+}
+
+.vh .vh-mailmarketing .rte-barra select:not(#x):not(#y):not(#z) {
+   width: auto
+}
+
+/* entre linhas: só o ícone e a seta, sem texto */
+.vh .vh-mailmarketing .rte-barra .relative select:not(#x):not(#y):not(#z) {
+   width: calc(42px * var(--z, 1));
+   padding-left: calc(24px * var(--z, 1));
+   padding-right: 0
+}
+
+/* barra do editor: sempre numa só linha (Silva, 01/12/2026) — os botões e as escolhas encolhem; num ecrã em que nem assim
+   cabe, desliza na horizontal. A paleta de cores passa a "fixed" para a barra que desliza não a cortar */
+.vh .vh-mailmarketing .rte-barra {
+   --h-input: calc(28px * var(--z, 1));
+   --h-campo: calc(28px * var(--z, 1));
+   flex-wrap: nowrap;
+   overflow-x: auto;
+   scrollbar-width: thin
+}
+
+.vh .vh-mailmarketing .rte-barra>button:not(#x) {
+   flex: 0 1 calc(26px * var(--z, 1));
+   min-width: calc(22px * var(--z, 1));
+   height: var(--h-input);
+   min-height: var(--h-input)
+}
+
+.vh .vh-mailmarketing .rte-barra>select:first-child:not(#x):not(#y):not(#z) {
+   flex: 0 1 auto;
+   min-width: calc(76px * var(--z, 1));
+   max-width: calc(124px * var(--z, 1))
+}
+
+.vh .vh-mailmarketing .rte-barra .rte-paleta {
+   position: fixed;
+   top: auto;
+   left: auto
+}
+
 @media(max-width:768px) {
-
-   .vh .vh-mailmarketing table,
-   .vh .vh-mailmarketing tbody {
-      display: block;
-      width: 100%
+   .vh .vh-mailmarketing .rte-barra .rte-paleta {
+      right: calc(8px * var(--z, 1))
    }
+}
 
-   .vh .vh-mailmarketing thead {
-      display: none
-   }
+.vh .vh-mailmarketing .mm-remetente select:not(#x):not(#y):not(#z) {
+   height: calc(var(--h-input) - 2px);
+   min-height: calc(var(--h-input) - 2px)
+}
 
-   .vh .vh-mailmarketing tbody>tr {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      column-gap: calc(10px * var(--z, 1));
-      row-gap: calc(6px * var(--z, 1));
-      padding: calc(12px * var(--z, 1));
-      border-bottom: 1px solid var(--line)
-   }
+.vh .vh-mailmarketing .mm-assunto button:not(#x) {
+   width: var(--h-input);
+   height: var(--h-input)
+}
 
-   .vh .vh-mailmarketing tbody>tr>td {
-      display: block;
-      padding: 0 !important;
-      text-align: left !important;
-      min-width: 0;
-      overflow-wrap: anywhere
-   }
+/* lista de contactos compacta (Silva, 01/12/2026).
+   Só a lista (.mm-contactos): os templates do editor também são tabelas e não podem levar estas regras. */
+.vh .vh-mailmarketing .mm-contactos thead th:not(#x) {
+   padding-top: calc(6px * var(--z, 1));
+   padding-bottom: calc(6px * var(--z, 1))
+}
 
-   .vh .vh-mailmarketing tbody>tr>td:nth-child(n+3) {
-      grid-column: 1/-1
-   }
+.vh .vh-mailmarketing .mm-contactos tbody>tr>td:not(#x) {
+   padding-top: calc(3px * var(--z, 1));
+   padding-bottom: calc(3px * var(--z, 1))
+}
 
-   .vh .vh-mailmarketing tbody>tr>td[data-label]::before {
-      content: attr(data-label);
-      display: block;
-      font-size: calc(11.5px * var(--fs, 1));
-      color: var(--muted);
-      margin-bottom: calc(3px * var(--z, 1))
-   }
+/* lista de contactos: no telemóvel fica como no computador e desliza na horizontal (Silva, 01/12/2026) */
+.vh .vh-mailmarketing .mm-contactos table :is(th, td):not(#x) {
+   white-space: nowrap
+}
 
-   .vh .vh-mailmarketing tbody>tr>td:last-child {
-      display: flex;
-      justify-content: flex-start;
-      gap: calc(8px * var(--z, 1))
-   }
+.vh .vh-mailmarketing .mm-contactos table td .flex-wrap {
+   flex-wrap: nowrap
+}
+
+/* caixa de selecção junto do e-mail (Silva, 01/12/2026) */
+.vh .vh-mailmarketing .mm-contactos table :is(th, td):first-child:not(#x) {
+   width: 1px;
+   padding-left: calc(10px * var(--z, 1));
+   padding-right: 0
+}
+
+.vh .vh-mailmarketing .mm-contactos table :is(th, td):nth-child(2):not(#x) {
+   padding-left: calc(8px * var(--z, 1))
+}
+
+/* a coluna «Lista» fica com o espaço que sobra, para as acções irem para o fim */
+.vh .vh-mailmarketing .mm-contactos table :is(th, td):nth-last-child(2):not(#x) {
+   width: 100%
+}
+
+/* a coluna das acções no fim da lista, por baixo do «Opções», com o título ao centro dos botões (Silva, 01/12/2026) */
+.vh .vh-mailmarketing .mm-contactos table :is(th, td):last-child:not(#x):not(#y) {
+   width: 1px;
+   text-align: center !important;
+   padding-left: calc(8px * var(--z, 1));
+   padding-right: calc(4px * var(--z, 1))
+}
+
+/* editor: os templates são tabelas de e-mail e não levam o desenho das tabelas do painel (texto sem quebra de linha,
+   caixas em cada célula, linhas alternadas e largura toda), que os partia à vista. O estilo do próprio template ganha. */
+.vh .vh-mailmarketing [contenteditable] :is(th, td):not(#x):not(#y) {
+   white-space: normal;
+   padding: 0;
+   border: 0
+}
+
+.vh .vh-mailmarketing [contenteditable] :is(tr, th, td):not([bgcolor]):not(#x):not(#y) {
+   background: transparent
+}
+
+.vh .vh-mailmarketing [contenteditable] table:not([width]):not(#x) {
+   width: auto
+}
+
+/* janelas do Mailmarketing (abrem fora do painel): os mesmos cantos de 4 px (Silva, 01/12/2026) */
+.mm-janela [class*="rounded"]:not([class*="rounded-full"]) {
+   border-radius: 4px !important
+}
+
+/* o selector de listas, à mesma altura do «Opções» (um campo nunca é mais alto do que os botões) */
+.vh .vh-mailmarketing select.mm-filtro:not(#x):not(#y):not(#z) {
+   width: auto;
+   max-width: 60%;
+   border: 1px solid var(--line) !important
+}
+
+.vh .vh-mailmarketing .mm-contactos :is(select.mm-filtro, .dt-acoes>button):not(#x):not(#y):not(#z) {
+   height: calc(30px * var(--z, 1)) !important;
+   min-height: calc(30px * var(--z, 1)) !important
+}
+
+/* janela de escolha da lista: campos à altura dos botões */
+.vh .mm-escolha :is(select, input):not(#x):not(#y):not(#z) {
+   height: calc(34px * var(--z, 1)) !important;
+   min-height: calc(34px * var(--z, 1)) !important
 }
 
 /* dentro do painel nunca esqueletos (regra do Silva, 13/10/2026): os blocos a pulsar do Mailmarketing não se mostram */

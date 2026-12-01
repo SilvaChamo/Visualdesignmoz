@@ -23,6 +23,7 @@ export type BrevoTransactionalInput = {
   subject: string;
   html?: string;
   text?: string;
+  headers?: Record<string, string>;
 };
 
 function parseFromName(from: string): string {
@@ -75,6 +76,7 @@ export async function sendBrevoTransactionalEmail(
       subject: input.subject,
       htmlContent: input.html,
       textContent: input.text,
+      headers: input.headers,
     }),
   });
 
@@ -92,66 +94,15 @@ export async function sendBrevoTransactionalEmail(
   return { messageId: body.messageId };
 }
 
-export type BrevoBulkInput = {
-  from: string;
-  bcc: string[];
-  subject: string;
-  html: string;
-  headers?: Record<string, string>;
-};
-
-/**
- * Envio em lote (mail marketing) via API REST da Brevo — não SMTP. Um lote
- * pequeno de campanha (ex.: 50 destinatários) é um único pedido HTTP, sem
- * ligação de socket persistente para o Node manter viva; ao contrário do
- * relay SMTP (nodemailer), um erro tardio aqui não pode derrubar o processo
- * inteiro (uncaughtException) — fica contido no fetch() e é apanhado
- * normalmente. Destinatários vão em bcc (não se veem entre si), tal como o
- * envio por SMTP fazia.
- */
-export async function sendBrevoBulkEmail(
-  input: BrevoBulkInput,
-): Promise<{ messageId?: string }> {
-  const apiKey = getBrevoApiKey();
-  if (!apiKey) {
-    throw new Error('BREVO_API_KEY não configurada na Vercel.');
-  }
-  if (input.bcc.length === 0) {
-    throw new Error('Sem destinatários para este lote.');
-  }
-
-  const fromHeader = input.from.trim() || 'Visualdesign <noreply@visualdesignmoz.com>';
-  const senderEmail = parseFromEmail(fromHeader);
-
-  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    headers: {
-      'api-key': apiKey,
-      'Content-Type': 'application/json',
-      accept: 'application/json',
-    },
-    body: JSON.stringify({
-      sender: { email: senderEmail, name: parseFromName(fromHeader) },
-      // A Brevo exige pelo menos um "to" — usa-se o próprio remetente e os
-      // destinatários reais vão todos em bcc.
-      to: [{ email: senderEmail }],
-      bcc: input.bcc.map((email) => ({ email })),
-      subject: input.subject,
-      htmlContent: input.html,
-      headers: input.headers,
-    }),
-  });
-
-  const body = (await res.json().catch(() => ({}))) as {
-    message?: string;
-    code?: string;
-    messageId?: string;
-  };
-
-  if (!res.ok) {
-    const detail = body.message || body.code || `HTTP ${res.status}`;
-    throw new Error(`Brevo API: ${detail}`);
-  }
-
-  return { messageId: body.messageId };
+/** Devoluções, queixas e anulações dos últimos dias (a fila das campanhas tira esses endereços das listas). */
+export async function listBrevoEvents(
+  event: 'hardBounces' | 'invalid' | 'spam' | 'unsubscribed',
+): Promise<{ email: string; messageId?: string; reason?: string }[]> {
+  const res = await fetch(
+    `https://api.brevo.com/v3/smtp/statistics/events?event=${event}&days=3&limit=2500`,
+    { headers: { 'api-key': getBrevoApiKey(), accept: 'application/json' } },
+  );
+  if (!res.ok) throw new Error(`Brevo API: HTTP ${res.status}`);
+  const body = (await res.json()) as { events?: { email: string; messageId?: string; reason?: string }[] };
+  return body.events || [];
 }

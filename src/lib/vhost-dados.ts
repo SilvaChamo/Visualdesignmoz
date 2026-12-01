@@ -15,6 +15,7 @@ import { mbTexto, type DadosServidor, type Servidor, type ZonaDns } from '@/comp
 import type { LeituraServidor } from '@/lib/vhost-servidor';
 import { getDaSyncAdmin } from '@/lib/da-sync-schema';
 import { buyerRoleForPackage } from '@/lib/user-roles';
+import { semMailmarketing } from '@/lib/email-plans';
 import { isSuperAdmin } from '@/lib/panel-user-registry';
 import { baseDoProprio } from '@/lib/vhost-limites-proprios';
 import type { CompraPendente } from '@/lib/vhost-compra-pendente';
@@ -51,9 +52,6 @@ const livre = (): Lim => ({ v: '', unl: true });
 const tem = (v?: string) => ilimitado(v) || num(v) > 0;
 
 /** Pacote do Hestia no formato das páginas (limites, funcionalidades e recursos) */
-/** Pacotes sem Mailmarketing: os de só e-mail e o básico (pedido do Silva, 10/10) */
-const semMailmarketing = (nome: string) => /email|e-mail|b[aá]sico|basic/i.test(nome);
-
 export function pacoteDoHestia(p: Linha, nome = ''): PacoteUtilizador {
   const web = tem(p.WEB_DOMAINS);
   const mail = tem(p.MAIL_DOMAINS) || tem(p.MAIL_ACCOUNTS);
