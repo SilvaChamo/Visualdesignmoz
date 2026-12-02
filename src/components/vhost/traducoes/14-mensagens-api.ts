@@ -83,6 +83,7 @@ export const mensagens_api: Record<string, string> = {
  "Conta ou domínio inválido.": "Invalid account or domain.",
  "Esse domínio não é desta conta.": "That domain does not belong to this account.",
  "Não foi possível criar a zona DNS: {0}": "Could not create the DNS zone: {0}",
+ "o domínio principal não é desta conta": "the main domain does not belong to this account",
  "Não foi possível criar a zona DNS. Tente de novo; se continuar, contacte o suporte.": "Could not create the DNS zone. Try again; if it continues, contact support.",
  "Não foi possível ligar o e-mail neste domínio: {0}": "Could not turn on e-mail on this domain: {0}",
  "Não foi possível ligar o e-mail neste domínio. Tente de novo; se continuar, contacte o suporte.": "Could not turn on e-mail on this domain. Try again; if it continues, contact support.",
