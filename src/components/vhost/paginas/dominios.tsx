@@ -1717,17 +1717,7 @@ function Dns() {
   const x = dominioAtual(vh, false);
   const { det, erro, ler } = useDetalhe(x?.name || '', 'dns');
   const [filtro, setFiltro] = useState('');
-  const [editId, setEditId] = useState<string | null>(null);
-  // campos TXT acrescentados durante a edição em linha: ao guardar ficam como novos registos TXT com o mesmo nome
-  const [extrasEdit, setExtrasEdit] = useState<string[]>([]);
-  const [fEdit, setFEdit] = useState<{ nome: string; ttl: string; valor: string; prio: string }>({ nome: '', ttl: '3600', valor: '', prio: '10' });
-  const [aGuardar, setAGuardar] = useState(false);
   const [aMudarProxy, setAMudarProxy] = useState<string | null>(null);
-
-  useEffect(() => {
-    setEditId(null);
-    setAGuardar(false);
-  }, [x?.name, filtro]);
 
   if (!x) return <SemDominio soSite={false} />;
   if (!det) return <Carregar erro={erro} ler={ler} />;
@@ -1744,22 +1734,8 @@ function Dns() {
   const soLeitura = (r: RegistoDns) => r.id.startsWith(NS_PUBLICO);
   const editavel = (r: RegistoDns) => !soLeitura(r) && (dns.fonte === 'hestia' || NA_CLOUDFLARE.includes(r.tipo));
 
-  const iniciarEdicao = (r: RegistoDns) => {
-    setEditId(r.id);
-    setExtrasEdit([]);
-    setFEdit({
-      nome: r.nome,
-      ttl: String(r.ttl === 1 ? 3600 : r.ttl),
-      valor: r.valor,
-      prio: r.prio || '10',
-    });
-  };
-
-  const cancelarEdicao = () => {
-    setEditId(null);
-    setExtrasEdit([]);
-    setAGuardar(false);
-  };
+  // editar abre a mesma janela do «Adicionar registo» (Silva, 2/12/2026)
+  const editar = (r: RegistoDns) => openM(<DnsForm d={x.name} zona={dns.zona || x.name} fonte={dns.fonte} r={r} onFeito={ler} />);
 
   const mudarProxy = async (r: RegistoDns, ligar: boolean) => {
     if (aMudarProxy) return;
@@ -1772,40 +1748,6 @@ function Dns() {
     );
     setAMudarProxy(null);
     if (ok) ler();
-  };
-
-  const guardarInline = async (r: RegistoDns) => {
-    if (!fEdit.valor.trim()) {
-      vh.toast(t('Escreva o valor do registo'));
-      return;
-    }
-    setAGuardar(true);
-    const ok = await noServidor(
-      vh,
-      {
-        acao: 'dns-editar',
-        dominio: x.name,
-        id: r.id,
-        tipo: r.tipo,
-        nome: fEdit.nome,
-        ttl: fEdit.ttl,
-        valor: fEdit.valor,
-        prio: fEdit.prio,
-      },
-      t('Registo alterado'),
-      false,
-    );
-    if (ok && r.tipo === 'TXT') {
-      for (const extra of extrasEdit.map((v) => v.trim()).filter(Boolean)) {
-        await noServidor(vh, { acao: 'dns-criar', dominio: x.name, tipo: 'TXT', nome: fEdit.nome, ttl: fEdit.ttl, valor: extra }, t('Registo TXT adicionado'), false);
-      }
-    }
-    setAGuardar(false);
-    if (ok) {
-      setEditId(null);
-      setExtrasEdit([]);
-      ler();
-    }
   };
 
   const remover = (ids: string[], texto: string) =>
@@ -1844,7 +1786,6 @@ function Dns() {
           rows={rows}
           rowKey={(r) => r.id}
           rowSort={(a, b) => Number(a.tipo === 'NS') - Number(b.tipo === 'NS')}
-          rowClass={(r) => (r.id === editId ? 'dns-row-editando' : '')}
           search={(r) => r.nome + ' ' + r.valor}
           onRecarregar={ler}
           umaLinha
@@ -1857,22 +1798,6 @@ function Dns() {
               t: 'Nome',
               sort: (r) => r.nome,
               cell: (r) => {
-                if (editId === r.id) {
-                  return (
-                    <input
-                      className="inp sm dns-inline-inp"
-                      value={fEdit.nome}
-                      onChange={(e) => setFEdit({ ...fEdit, nome: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') guardarInline(r);
-                        if (e.key === 'Escape') cancelarEdicao();
-                      }}
-                      placeholder={'@ = ' + dns.zona}
-                      style={{ width: '100%', minWidth: 90, maxWidth: 160 }}
-                      autoFocus
-                    />
-                  );
-                }
                 const n = nomeCompleto(r, dns.zona);
                 const rotulo = n === dns.zona ? '' : n.slice(0, -(dns.zona.length + 1));
                 // nomes compridos partem linha em vez de alargar a tabela (como na Cloudflare, nunca cortados)
@@ -1884,7 +1809,7 @@ function Dns() {
                 ) : (
                   <b>{dns.zona}</b>
                 );
-                // no telemóvel o botão Editar vai logo a seguir ao nome (a coluna dos botões só aparece ao editar)
+                // no telemóvel o botão Editar vai logo a seguir ao nome (a coluna dos botões não aparece)
                 if (soLeitura(r)) return nome;
                 return (
                   <>
@@ -1894,7 +1819,7 @@ function Dns() {
                       disabled={!editavel(r)}
                       title={editavel(r) ? t('Editar') : t('Este tipo não se edita aqui')}
                       aria-label={t('Editar')}
-                      onClick={() => iniciarEdicao(r)}
+                      onClick={() => editar(r)}
                     >
                       <i className="fa-solid fa-pen-to-square" />
                     </button>
@@ -1907,78 +1832,6 @@ function Dns() {
               k: 'valor',
               t: 'Conteúdo',
               cell: (r) => {
-                if (editId === r.id) {
-                  const isMx = r.tipo === 'MX' || r.tipo === 'SRV';
-                  return (
-                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', width: '100%' }}>
-                      {isMx && (
-                        <input
-                          className="inp sm dns-inline-inp"
-                          value={fEdit.prio}
-                          onChange={(e) => setFEdit({ ...fEdit, prio: e.target.value })}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') guardarInline(r);
-                            if (e.key === 'Escape') cancelarEdicao();
-                          }}
-                          placeholder="Prio"
-                          title={t('Prioridade')}
-                          inputMode="numeric"
-                          style={{ width: 65, flexShrink: 0 }}
-                        />
-                      )}
-                      {r.tipo === 'TXT' ? (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
-                          <TextoAuto
-                            className="inp sm dns-inline-inp dns-txt-area"
-                            value={fEdit.valor}
-                            onChange={(e) => setFEdit({ ...fEdit, valor: e.target.value })}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) guardarInline(r);
-                              if (e.key === 'Escape') cancelarEdicao();
-                            }}
-                            placeholder="v=spf1 ... ou texto"
-                            rows={2}
-                            style={{ width: '100%', minWidth: 200, minHeight: 52, fontFamily: 'monospace', fontSize: 12.5, wordBreak: 'break-all' }}
-                          />
-                          {extrasEdit.map((valor, i) => (
-                            <div key={i} style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
-                              <TextoAuto
-                                className="inp sm dns-inline-inp dns-txt-area"
-                                value={valor}
-                                onChange={(e) => setExtrasEdit(extrasEdit.map((v, j) => (j === i ? e.target.value : v)))}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) guardarInline(r);
-                                  if (e.key === 'Escape') cancelarEdicao();
-                                }}
-                                placeholder={t('Outro valor TXT (novo registo com o mesmo nome)')}
-                                rows={2}
-                                style={{ width: '100%', minWidth: 160, maxWidth: 'clamp(300px, 33cqw, 720px)', minHeight: 52, fontFamily: 'monospace', fontSize: 12.5, wordBreak: 'break-all' }}
-                              />
-                              <button type="button" className="btn g sm" title={t('Remover este campo')} onClick={() => setExtrasEdit(extrasEdit.filter((_, j) => j !== i))}>
-                                <i className="fa-solid fa-trash-can" />
-                              </button>
-                            </div>
-                          ))}
-                          <button type="button" className="btn g sm" style={{ alignSelf: 'flex-start' }} onClick={() => setExtrasEdit([...extrasEdit, ''])}>
-                            <i className="fa-solid fa-plus" /> {t('Adicionar outro campo TXT')}
-                          </button>
-                        </div>
-                      ) : (
-                        <input
-                          className="inp sm dns-inline-inp"
-                          value={fEdit.valor}
-                          onChange={(e) => setFEdit({ ...fEdit, valor: e.target.value })}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') guardarInline(r);
-                            if (e.key === 'Escape') cancelarEdicao();
-                          }}
-                          placeholder={r.tipo === 'A' ? 'ex.: 169.58.148.144' : r.tipo === 'MX' ? 'ex.: mail.' + dns.zona : ''}
-                          style={{ width: '100%', minWidth: 160 }}
-                        />
-                      )}
-                    </div>
-                  );
-                }
                 // as células da tabela são nowrap (maquete.css) — o registo parte linhas para mostrar o TXT/DKIM inteiro
                 return (
                   <span className={r.tipo === 'TXT' || valorDns(r).length > 48 ? 'dns-valor-caixa' : undefined}>
@@ -2016,50 +1869,11 @@ function Dns() {
               k: 'ttl',
               t: 'TTL',
               cell: (r) => {
-                if (editId === r.id) {
-                  return (
-                    <input
-                      className="inp sm dns-inline-inp"
-                      value={fEdit.ttl}
-                      onChange={(e) => setFEdit({ ...fEdit, ttl: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') guardarInline(r);
-                        if (e.key === 'Escape') cancelarEdicao();
-                      }}
-                      inputMode="numeric"
-                      style={{ width: 75 }}
-                    />
-                  );
-                }
                 return ttlTexto(r.ttl);
               },
             },
           ]}
           actions={(r) => {
-            if (editId === r.id) {
-              return (
-                <span className="dns-acoes">
-                  <button
-                    className="btn sm btn-save"
-                    disabled={aGuardar}
-                    onClick={() => guardarInline(r)}
-                    title={t('Guardar alterações')}
-                  >
-                    <i className="fa-solid fa-check" />
-                    <span className="dns-bt-txt">{t('Guardar')}</span>
-                  </button>
-                  <button
-                    className="btn sm g"
-                    disabled={aGuardar}
-                    onClick={cancelarEdicao}
-                    title={t('Cancelar')}
-                  >
-                    <i className="fa-solid fa-xmark" />
-                    <span className="dns-bt-txt">{t('Cancelar')}</span>
-                  </button>
-                </span>
-              );
-            }
             if (soLeitura(r))
               return (
                 <span className="dns-acoes dns-so-leitura" title={t('Mudam-se na gestão do domínio, em "Servidores de nome"')}>
@@ -2075,7 +1889,7 @@ function Dns() {
                   className="btn sm btn-ed btn-dns-edit"
                   disabled={!editavel(r)}
                   title={editavel(r) ? '' : t('Este tipo não se edita aqui')}
-                  onClick={() => iniciarEdicao(r)}
+                  onClick={() => editar(r)}
                 >
                   <i className="fa-solid fa-pen-to-square" />
                   <span className="dns-bt-txt">{t('Editar')}</span>

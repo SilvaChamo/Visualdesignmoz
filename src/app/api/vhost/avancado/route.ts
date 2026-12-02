@@ -103,7 +103,10 @@ async function gravarExtra(conta: string, x: Extra) {
 /** Reescreve um bloco marcado num ficheiro do site (cria-o se faltar), com o dono da conta */
 async function escreverBloco(conta: string, ficheiro: string, marca: string[], linhas: string[]) {
   // Lido e escrito como o dono da conta: a pasta é do cliente (ver a nota em 'git-criar')
-  const atual = await executeServerCommand(`sudo -u ${conta} cat -- ${q(ficheiro)} 2>/dev/null`, { timeoutMs: 20_000 });
+  // sem a marca no fim a leitura falhou, e o texto do erro não pode ser gravado como conteúdo (aconteceu em .htaccess)
+  const lido = await executeServerCommand(`sudo -u ${conta} sh -c 'if [ -e "$1" ]; then cat -- "$1"; fi && echo @@VH-LIDO@@;' _ ${q(ficheiro)}`, { timeoutMs: 20_000 });
+  if (!lido.endsWith('@@VH-LIDO@@')) throw new Error('Não foi possível ler o ficheiro do site.');
+  const atual = lido.slice(0, -'@@VH-LIDO@@'.length);
   const i = atual.indexOf(marca[0]);
   const j = atual.indexOf(marca[1]);
   const fora = i >= 0 && j > i ? atual.slice(0, i) + atual.slice(j + marca[1].length) : atual;
