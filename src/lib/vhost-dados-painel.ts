@@ -5,6 +5,7 @@ import { requirePanelBootstrapAccess } from '@/lib/panel-api-auth';
 import { LEITURA_FRESCA_MS, idadeLeitura, lerServidor, lerServidorParaPagina } from '@/lib/vhost-servidor';
 import { lerRegisto, lerRegistoParaPagina, montarDados } from '@/lib/vhost-dados';
 import { lerCompraPendente } from '@/lib/vhost-compra-pendente';
+import { lerTemasDasContas } from '@/lib/vhost-temas-lidos';
 import type { DadosServidor } from '@/components/vhost/servidor';
 
 export type LeituraPainel = { ok: true; dados: DadosServidor } | { ok: false; erro: string; codigo: 401 | 403 | 428 | 500 };
@@ -45,6 +46,11 @@ export async function lerDadosPainel(fresco = false, paraPagina = false): Promis
     }
     if (!dados.me || !dados.contas[dados.me])
       return { ok: false, codigo: 403, erro: 'A sua conta do site ainda não está ligada a uma conta do servidor.' };
+    // sem os temas o painel abre na mesma: nunca se espera por eles mais de 1 s (a leitura acaba por trás e serve a seguinte)
+    dados.temas = await Promise.race([
+      lerTemasDasContas(dados, regAtual, sessao).catch(() => ({})),
+      new Promise<Record<string, never>>((resolve) => setTimeout(() => resolve({}), 1000)),
+    ]);
     return { ok: true, dados };
   } catch (e) {
     console.error('[vhost/dados]', e);

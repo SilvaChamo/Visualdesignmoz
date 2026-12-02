@@ -12,7 +12,7 @@ import { SEM_MENU } from './menu-contas';
 import { dominioVisivel, type DadosServidor } from './servidor';
 import { CACHE_DADOS_VHOST, abrirCompraPedido, contaDaCompraPronta, apagarDadosVhost, limparAbrirCompra, guardarDadosVhost, lerDadosVhostGuardados, limparViaSite, tirarEntrada, viaSiteAgora } from '@/lib/vhost-cache';
 import { idDispositivoPresenca } from '@/lib/vhost-presenca-id';
-import { COOKIE_TEMA, lerTema, valorCookieTema, type TemaConta } from '@/lib/vhost-tema-conta';
+import { COOKIE_TEMA, TEMA_PADRAO, lerTema, valorCookieTema, type TemaConta } from '@/lib/vhost-tema-conta';
 import { translate, type Lang } from './i18n';
 import { useI18n } from '@/lib/i18n';
 import { EntradaPainel, EsperaEntrada } from './entrada';
@@ -257,10 +257,12 @@ function esquecerTemas() {
   } catch {}
   document.cookie = `${COOKIE_TEMA}=; path=/; max-age=0; SameSite=Lax`;
 }
-/** `s` com o tema guardado neste navegador para a conta que se vê (se houver) */
-function comTemaLocal(s: St): St {
-  const t = s.login ? lerTemaLocal(chaveTema(s)) : null;
-  return t ? { ...s, ...t, themePreview: null } : s;
+/** `s` já com as cores da conta que se vê: as guardadas neste navegador ou, à primeira vez, as que vieram com os dados.
+ *  Vai na mesma pintura em que se muda de conta, para não se ver o tema da anterior. */
+function comTemaDaConta(s: St): St {
+  if (!s.login) return s;
+  const t = lerTemaLocal(chaveTema(s)) ?? s.temasContas[s.stack.length ? meOf(s) : s.login];
+  return t ? { ...s, ...t, theme: s.theme, themePreview: null } : s;
 }
 
 /** Estado com uma leitura do servidor, a abrir `caminhoDesejado` (o endereço com que o painel abriu, na primeira).
@@ -294,6 +296,7 @@ function comDados(cur: St, d: DadosServidor, caminhoDesejado: string, doNavegado
     dns: d.dns,
     php: d.php || [],
     lidoEm: d.lidoEm,
+    temasContas: d.temas || cur.temasContas,
     carga: 'ok',
     erro: null,
     // limites próprios das contas (Personalizar): vêm do pacote só da conta, no servidor
@@ -515,7 +518,7 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
     }
     const n = comPreferencias(s0);
     const d = lerCache();
-    return d ? { ...comTemaLocal(noNivelPermitido(comDados(n, d, stripBase(pathname)))), theme: temaGlobal } : { ...n, theme: temaGlobal };
+    return d ? { ...comTemaDaConta(noNivelPermitido(comDados(n, d, stripBase(pathname)))), theme: temaGlobal } : { ...n, theme: temaGlobal };
   });
   const dadosDoServidor = useRef(semServidor ? null : dados);
   // entrada do próprio painel (só quando o servidor recusa a sessão): modo do tema escolhido lá e "a entrar" (roda)
@@ -727,14 +730,6 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
     const chave = (contaTemaImpersonada ? 'conta:' : 'pessoa:') + contaTema;
     const edicoesNoInicio = temaEdicoes.current;
     let ativo = true;
-    const padrao: TemaConta = {
-      theme: 'light',
-      colorPreset: 'visualdesign',
-      customPrimary: '',
-      themeOver: {},
-      radius: '4px',
-      brand: { name: '', logo: '' },
-    };
     // enquanto o servidor responde: o tema desta conta guardado neste navegador, ou fica o que está (nunca o de origem,
     // que no tema escuro era um clarão branco a cada recarga e ao entrar noutra conta)
     const local = lerTemaLocal(chave);
@@ -755,7 +750,7 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
         temaProprio.current = !!dados.preferencias;
         // sem tema próprio, o tema do plano da conta (Admin › Pacotes › Tema); senão o de origem
         const doPlano = atual.temasPlano?.[acctOf(atual).pkg];
-        const n = { ...atual, ...(dados.preferencias || (doPlano ? { ...padrao, colorPreset: doPlano } : padrao)), theme: temaGlobalRef.current, themePreview: null };
+        const n = { ...atual, ...(dados.preferencias || (doPlano ? { ...TEMA_PADRAO, colorPreset: doPlano } : atual.temasContas[contaTema] || TEMA_PADRAO)), theme: temaGlobalRef.current, themePreview: null };
         commit(n);
         lembrarTema(n);
       })
@@ -776,7 +771,7 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
       const primeira = cur.carga !== 'ok';
       const caminhoDesejado = primeira ? inicial.current : cur.path;
       const n = comDados(cur, d, caminhoDesejado);
-      commit(n);
+      commit(primeira ? comTemaDaConta(n) : n);
       if (primeira || n.path !== caminhoDesejado) pushUrl(n.path, true);
     },
     [commit],
@@ -791,7 +786,7 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
     guardarCache(d);
     const n0 = comDados(comPreferencias({ ...ref.current, carga: 'a-carregar' }), d, inicial.current);
     // em "Entrar como" (guardado neste separador), já com o tema da conta que se está a ver
-    const n = n0.stack.length ? comTemaLocal(n0) : n0;
+    const n = n0.stack.length ? comTemaDaConta(n0) : n0;
     commit(n);
     if (n.path !== inicial.current) pushUrl(n.path, true);
      
@@ -1203,7 +1198,7 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
       const n0: St = { ...cur, dominio: dominioGuardado(u), stack: [...cur.stack, { u, lv: level, pg: cur.page }] };
       const lv = nivelInicial(n0);
       const n = fromPath({ ...n0, level: lv }, '/' + lv);
-      commit(n);
+      commit(comTemaDaConta(n));
       pushUrl(n.path);
       toast('Está a ver o painel de ' + u);
     },
@@ -1225,7 +1220,7 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
       // ao voltar ao próprio painel, as encomendas deixam de ser as da conta que se estava a ver (ver /api/vhost/encomendas-como)
       if (cur.stack.length === 1) void fetch('/api/vhost/encomendas-como', { method: 'DELETE' }).catch(() => {});
       const n = fromPath({ ...cur, stack: cur.stack.slice(0, -1), level: b.lv }, route(b.lv, b.pg));
-      commit(n);
+      commit(comTemaDaConta(n));
       pushUrl(n.path);
       toast('De volta ao seu painel');
     },

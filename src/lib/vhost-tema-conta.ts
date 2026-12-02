@@ -84,3 +84,20 @@ export function temaDoCookie(valor: string | undefined): { conta: string; tema: 
     return null;
   }
 }
+
+/** O tema de origem: o de quem nunca escolheu outro */
+export const TEMA_PADRAO: TemaConta = { theme: 'light', colorPreset: 'visualdesign', customPrimary: '', themeOver: {}, radius: '4px', brand: { name: '', logo: '' } };
+
+/** O tema com que cada conta se vê: o dela, senão o do seu plano, senão o de origem. `ficheiros` são os lidos do servidor,
+ *  pelo nome. Sem o logótipo (vai em cada página): esse chega depois, de /api/vhost/tema-conta. */
+export function temasDasContas(contas: { conta: string; chave: string; pacote: string }[], ficheiros: Record<string, unknown>): Record<string, TemaConta> {
+  const planos = (ficheiros['temas-planos.json'] || {}) as Record<string, unknown>;
+  return Object.fromEntries(
+    contas.map(({ conta, chave, pacote }) => {
+      const proprio = lerTema(ficheiros[`temas-conta/${chave}.json`]);
+      const doPlano = planos[pacote];
+      const tema = proprio || (typeof doPlano === 'string' && PRESET.test(doPlano) ? { ...TEMA_PADRAO, colorPreset: doPlano } : TEMA_PADRAO);
+      return [conta, { ...tema, brand: { name: tema.brand.name, logo: '' } }];
+    }),
+  );
+}

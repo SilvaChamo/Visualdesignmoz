@@ -99,14 +99,16 @@ async function PainelComDados({ doCookie }: { doCookie: { conta: string; tema: T
   ]);
   const dados = leitura?.ok ? leitura.dados : null;
   // o tema do cookie só se for da conta que entrou
-  const tema = doCookie && (!dados || doCookie.conta === dados.me) ? doCookie.tema : null;
+  const doNavegador = doCookie && (!dados || doCookie.conta === dados.me) ? doCookie.tema : null;
+  // sem cookie (primeira entrada neste navegador): as cores da conta que vêm com os dados, nunca as de origem
+  const tema = doNavegador || dados?.temas?.[dados.me] || null;
   return (
     <>
       {/* a versão do servidor que desenhou esta página: o painel compara-a com /api/versao para passar sozinho para
           a versão nova depois de uma publicação */}
       <VisualHostApp versao={versaoBuild()} dados={dados} tema={tema} />
       <TraducaoPainel />
-      <TemaScript codigo={temaScript(tema?.theme)} />
+      <TemaScript codigo={temaScript(doNavegador?.theme)} />
     </>
   );
 }
