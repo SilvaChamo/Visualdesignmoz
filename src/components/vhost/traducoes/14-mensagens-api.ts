@@ -157,6 +157,7 @@ export const mensagens_api: Record<string, string> = {
  "A palavra-passe anterior não está certa.": "The previous password is not correct.",
  "As extensões por conta ainda não estão instaladas neste servidor (instalam-se na próxima publicação).": "Per-account extensions are not installed on this server yet (they are installed in the next release).",
  "Versão do PHP inválida.": "Invalid PHP version.",
+ "Não foi possível ler o ficheiro do site.": "Could not read the site file.",
  "Não foi possível ler as extensões do servidor.": "Could not read the server's extensions.",
  "Só o administrador pode instalar extensões no servidor.": "Only the administrator can install extensions on the server.",
  "Esta extensão não se instala por pacote.": "This extension is not installed by package.",
