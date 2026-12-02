@@ -17,6 +17,7 @@ import { getServerHost } from '@/lib/server-config';
 import { upsertMirrorDns, deleteMirrorSite } from '@/lib/panel-mirror-write';
 import { scheduleDaSync } from '@/lib/da-sync-engine';
 import { getProviderByUsername } from '@/lib/hosting-provider';
+import { porNaZonaDoServidor, zonaPublicadaNoServidor } from '@/lib/dns-zona-servidor';
 import {
   findCloudflareZoneId,
   findCloudflareZoneForHost,
@@ -102,16 +103,17 @@ async function applyRecordAnyProvider(
     if (!fallback.owner) {
       return { name: record.name, type: record.type, ok: false, error: 'Dono do domínio não identificado no Vhost' };
     }
-    const hestiaAdapter = await import('@/lib/hestia-adapter');
-    const result = await hestiaAdapter.addDnsRecord(
-      fallback.owner,
-      cleanDomain,
-      record.name,
-      record.type,
-      record.value,
-      record.ttl,
-      record.priority != null ? String(record.priority) : undefined,
-    );
+    // a zona cria-se se ainda não existir (domínio novo)
+    const { addDnsZone } = await import('@/lib/hestia-adapter');
+    const zona = await addDnsZone(fallback.owner, zoneName);
+    if (!zona.ok) return { name: record.name, type: record.type, ok: false, error: zona.error };
+    const result = await porNaZonaDoServidor(fallback.owner, zoneName, {
+      type: record.type,
+      name: nomeNaZona(record.name, cleanDomain, zoneName, modo),
+      content: record.value,
+      ttl: record.ttl,
+      priority: record.priority,
+    });
     if (result.ok) {
       await upsertMirrorDns({
         domain: cleanDomain,
@@ -121,7 +123,7 @@ async function applyRecordAnyProvider(
         ttl: record.ttl,
       });
     }
-    return { name: record.name, type: record.type, ok: result.ok, error: result.error };
+    return { name: record.name, type: record.type, ok: result.ok, error: result.error, action: result.action };
   }
 
   if (!creds) {
@@ -198,13 +200,13 @@ export async function provisionEmailAuthForDomain(
   let brevoError: string | undefined;
 
   try {
-    // Se o domínio já tiver zona própria na Cloudflare, os registos vão lá
-    // (é o que fica visível publicamente); senão cai no DNS interno de quem
-    // hospeda o domínio hoje (Hestia ou DirectAdmin).
-    const cf = await findCloudflareZoneForHost(cleanDomain);
+    // Os registos vão para quem publica o domínio: nos nameservers do servidor, a zona do servidor; senão a zona no
+    // CDN, se a houver; senão o DNS interno de quem hospeda o domínio.
+    const aqui = await zonaPublicadaNoServidor(cleanDomain);
+    const cf = aqui ? null : await findCloudflareZoneForHost(cleanDomain);
     const cfZoneId = cf?.zoneId ?? null;
-    const zoneName = cf?.zoneName ?? cleanDomain;
-    const fallback = cfZoneId ? null : await resolveFallbackHostingProvider(cleanDomain);
+    const zoneName = aqui ?? cf?.zoneName ?? cleanDomain;
+    const fallback = cfZoneId ? null : await resolveFallbackHostingProvider(zoneName);
     const creds =
       cfZoneId || fallback?.provider === 'hestia' ? null : await resolveDirectAdminCredentials('admin');
 

@@ -13,6 +13,7 @@ import { provisionEmailAuthForDomain } from '@/lib/domain-email-auth';
 import { ensureBrevoSender } from '@/lib/brevo-domain-auth';
 import { dynadotAPI } from '@/lib/dynadot-adapter';
 import { getServerHost } from '@/lib/server-config';
+import { alinharNameservers, lerZonaDoServidor, nsSaoDoServidor, porNaZonaDoServidor } from '@/lib/dns-zona-servidor';
 import { VISUALDESIGN_TODOS_NS } from '@/lib/visualdesign-dns';
 import { esquecerLeitura, lerServidor, type LeituraServidor } from '@/lib/vhost-servidor';
 import { mensagemPublica } from '@/lib/mensagem-publica';
@@ -119,14 +120,18 @@ const usaNameserversCloudflare = (ns: string[]) =>
 
 const alojamentoVercelPublico = alojamentoVercel;
 
+/** Quem publica o domínio manda: nos nameservers do servidor vale a zona do servidor, mesmo que haja uma no CDN */
+const publicadoAqui = async (zona: string) => nsSaoDoServidor(await nameservers(zona));
+const zonaCfQueManda = async (zona: string) => ((await publicadoAqui(zona)) ? null : zonaCf(zona));
+/** A zona do servidor desta conta que cobre o domínio (a própria ou a do domínio principal) */
+const zonaServidor = (conta: string, d: string, srv: LeituraServidor) => [d, zonaDe(d)].find((z) => srv.dns[conta]?.[z]) || '';
+
 type DnsDominio = { fonte: 'hestia' | 'cloudflare' | 'nenhuma'; zona: string; cloudflareAutoritativa?: boolean; registos: { id: string; nome: string; tipo: string; valor: string; ttl: number; prio?: string; proxied?: boolean }[] };
 
-/** Registos da zona na Cloudflare. Com zona na Cloudflare é ela que manda (o DNS público dos sites está lá): o painel lê
- *  e muda lá, mesmo que o servidor também tenha a zona — essa é só a cópia que ns1..ns4 servem (Silva, 16/10/2026: "o
- *  Contabo serve para trocar DNS e refletir-se na Cloudflare") */
+/** Registos da zona no CDN, só quando o domínio não está publicado pelo servidor */
 async function dnsCloudflare(d: string): Promise<DnsDominio> {
   const zona = zonaDe(d);
-  const zid = await zonaCf(zona);
+  const zid = await zonaCfQueManda(zona);
   if (!zid) return { fonte: 'nenhuma', zona: '', registos: [] };
   const regs = await listCloudflareDnsRecords(zid, zona);
   return {
@@ -200,17 +205,34 @@ async function reprocessarDns(conta: string, d: string, srv: LeituraServidor, li
   // O que o painel mostra no cartão do relatório: verde = posto agora ("novo") ou já estava certo ("certo");
   // vermelho = falhou; laranja = ainda não se vê no DNS público ("pendente")
   const itens: ItemRelatorio[] = [];
-  const z = await createCloudflareZone(zona);
-  if (!z.ok) return NextResponse.json({ erro: admin ? 'Não foi possível criar a zona DNS: ' + z.error : 'Não foi possível criar a zona DNS. Tente de novo; se continuar, contacte o suporte.' }, { status: 502 });
-  const zid = z.zoneId;
-  if (!z.alreadyExisted) {
-    zonasCf.delete(zona);
+  // quem publica o domínio manda: nos nameservers do servidor repõe-se a zona do servidor; senão a do CDN
+  const aqui = await publicadoAqui(zona);
+  const falhaZona = (m?: string) => NextResponse.json({ erro: admin ? 'Não foi possível criar a zona DNS: ' + m : 'Não foi possível criar a zona DNS. Tente de novo; se continuar, contacte o suporte.' }, { status: 502 });
+  let zid = '';
+  let nsDoCdn: string[] = [];
+  if (!aqui) {
+    const z = await createCloudflareZone(zona);
+    if (!z.ok) return falhaZona(z.error);
+    zid = z.zoneId;
+    nsDoCdn = z.nameServers;
+    if (!z.alreadyExisted) {
+      zonasCf.delete(zona);
+      itens.push({ nome: 'Zona DNS', estado: 'novo', detalhe: 'criada' });
+    }
+  } else if (!srv.dns[conta]?.[zona]) {
+    if (d !== zona && !srv.web[conta]?.[zona]) return falhaZona('o domínio principal não é desta conta');
+    const z = await hestia.addDnsZone(conta, zona);
+    if (!z.ok) return falhaZona(z.error);
+    esquecerLeitura();
     itens.push({ nome: 'Zona DNS', estado: 'novo', detalhe: 'criada' });
   }
+  const lerZona = async () => (aqui ? lerZonaDoServidor(conta, zona).catch(() => []) : listCloudflareDnsRecords(zid, zona));
+  const criarRegisto = (r: CloudflareRecordInput) => (aqui ? porNaZonaDoServidor(conta, zona, r) : upsertCloudflareRecord(zid, zona, r));
+  const mudarRegisto = (id: string, r: CloudflareRecordInput) => (aqui ? porNaZonaDoServidor(conta, zona, r) : updateCloudflareDnsRecord(zid, id, zona, r));
   const w = srv.web[conta]?.[d];
   if (w && (await alojamentoVercelPublico(d)) !== true) {
     const ip = (w.IP || getServerHost()).trim();
-    const atuais = await listCloudflareDnsRecords(zid, zona);
+    const atuais = await lerZona();
     for (const nome of d === zona ? ['@', 'www'] : [d.slice(0, -(zona.length + 1))]) {
       const rotulo = 'A ' + (nome === '@' ? zona : nome);
       const doNome = atuais.filter((x) => x.name === nome && ['A', 'AAAA', 'CNAME'].includes(x.type));
@@ -221,8 +243,8 @@ async function reprocessarDns(conta: string, d: string, srv: LeituraServidor, li
       }
       const a = doNome.find((x) => x.type === 'A');
       const x = a
-        ? await updateCloudflareDnsRecord(zid, a.id, zona, { type: 'A', name: nome, content: ip })
-        : await upsertCloudflareRecord(zid, zona, { type: 'A', name: nome, content: ip, proxied: false });
+        ? await mudarRegisto(a.id, { type: 'A', name: nome, content: ip })
+        : await criarRegisto({ type: 'A', name: nome, content: ip, proxied: false });
       itens.push({ nome: rotulo, estado: x.ok ? 'novo' : 'falhou', detalhe: x.ok ? '→ ' + ip : pub(x.error) });
     }
   }
@@ -260,13 +282,13 @@ async function reprocessarDns(conta: string, d: string, srv: LeituraServidor, li
     else {
       // uma só chave por nome: se já havia outra (chave antiga), troca-se em vez de ficar com duas
       const nome = 'mail._domainkey' + (d === zona ? '' : '.' + d.slice(0, -(zona.length + 1)));
-      const antiga = (await listCloudflareDnsRecords(zid, zona)).find((x) => x.type === 'TXT' && x.name === nome);
+      const antiga = (await lerZona()).find((x) => x.type === 'TXT' && x.name === nome);
       const x =
         antiga && antiga.content === dkim
           ? { ok: true, action: 'skipped' as string | undefined, error: undefined as string | undefined }
           : antiga
-            ? { ...(await updateCloudflareDnsRecord(zid, antiga.id, zona, { type: 'TXT', name: nome, content: dkim })), action: 'updated' as string | undefined }
-            : await upsertCloudflareRecord(zid, zona, { type: 'TXT', name: nome, content: dkim, ttl: 3600 });
+            ? { ...(await mudarRegisto(antiga.id, { type: 'TXT', name: nome, content: dkim })), action: 'updated' as string | undefined }
+            : await criarRegisto({ type: 'TXT', name: nome, content: dkim, ttl: 3600 });
       itens.push({ nome: 'DKIM do servidor', estado: !x.ok ? 'falhou' : x.action === 'skipped' ? 'certo' : 'novo', detalhe: !x.ok ? pub(x.error) : x.error });
     }
     // webmail.<domínio> → este servidor: o endereço do Roundcube de quem tem o site noutro sítio (ex.: Vercel), onde
@@ -277,14 +299,14 @@ async function reprocessarDns(conta: string, d: string, srv: LeituraServidor, li
     const nomeWm = d === zona ? 'webmail' : 'webmail.' + d.slice(0, -(zona.length + 1));
     const rotuloWm = 'A webmail.' + d;
     const ipWm = (w?.IP || getServerHost()).trim();
-    const doWm = (await listCloudflareDnsRecords(zid, zona)).filter((x) => x.name === nomeWm && ['A', 'AAAA', 'CNAME'].includes(x.type));
+    const doWm = (await lerZona()).filter((x) => x.name === nomeWm && ['A', 'AAAA', 'CNAME'].includes(x.type));
     if (doWm.some((x) => (x.type === 'A' && x.content === ipWm) || x.type === 'CNAME')) {
       itens.push({ nome: rotuloWm, estado: 'certo' });
     } else {
       const aWm = doWm.find((x) => x.type === 'A');
       const xWm = aWm
-        ? await updateCloudflareDnsRecord(zid, aWm.id, zona, { type: 'A', name: nomeWm, content: ipWm })
-        : await upsertCloudflareRecord(zid, zona, { type: 'A', name: nomeWm, content: ipWm, proxied: false });
+        ? await mudarRegisto(aWm.id, { type: 'A', name: nomeWm, content: ipWm })
+        : await criarRegisto({ type: 'A', name: nomeWm, content: ipWm, proxied: false });
       itens.push({ nome: rotuloWm, estado: xWm.ok ? 'novo' : 'falhou', detalhe: xWm.ok ? '→ ' + ipWm : pub(xWm.error) });
       // registo novo: pede já o certificado do e-mail (mail.<domínio> e webmail.<domínio>), para o endereço abrir com https
       if (xWm.ok) {
@@ -318,8 +340,8 @@ async function reprocessarDns(conta: string, d: string, srv: LeituraServidor, li
     if (usaNameserversCloudflare(ns) || nossos) itens.push({ nome: 'Nameservers', estado: 'certo', detalhe: ns.join(', ') });
     else {
       const parqueados = ns.length === 0 || ns.every((x) => /dynadot|dyna-ns/.test(x));
-      if (parqueados && z.nameServers.length >= 2 && (await dynadotAPI.getDomainDetails(zona)).success) {
-        const x = await dynadotAPI.setNameservers(zona, z.nameServers);
+      if (parqueados && nsDoCdn.length >= 2 && (await dynadotAPI.getDomainDetails(zona)).success) {
+        const x = await dynadotAPI.setNameservers(zona, nsDoCdn);
         if (x.success) {
           nsGuardados.delete(zona);
           itens.push({ nome: 'Nameservers', estado: 'novo', detalhe: 'mudados no registador para ' + x.hosts.join(', ') });
@@ -330,7 +352,7 @@ async function reprocessarDns(conta: string, d: string, srv: LeituraServidor, li
           estado: 'falhou',
           detalhe:
             'Os nameservers deste domínio são desconhecidos ou não apontam para o DNS deste servidor — mude os nameservers no registador para:\n' +
-            (z.nameServers.length ? z.nameServers.map((x, k) => (k + 1) + ' - ' + x).join(';\n') + ' — ou para os do servidor:\n\n' : 'os do servidor:\n\n') +
+            (nsDoCdn.length ? nsDoCdn.map((x, k) => (k + 1) + ' - ' + x).join(';\n') + ' — ou para os do servidor:\n\n' : 'os do servidor:\n\n') +
             '1 - ' + VISUALDESIGN_TODOS_NS[0] + '\n2 - ' + VISUALDESIGN_TODOS_NS[1] + '\n\n3 - ' + VISUALDESIGN_TODOS_NS[2] + '\n4 - ' + VISUALDESIGN_TODOS_NS[3] +
             '\n\nDepois de alterar os nameservers, volte a reprocessar o DNS do seu domínio; a ativação é automática.',
         });
@@ -346,7 +368,14 @@ async function reprocessarDns(conta: string, d: string, srv: LeituraServidor, li
       }
     }
   }
-  espelharNoServidor(zona);
+  if (!aqui) espelharNoServidor(zona);
+  else if (d === zona) {
+    const ns = await alinharNameservers(conta, zona).catch((e: unknown) => {
+      itens.push({ nome: 'NS da zona', estado: 'falhou', detalhe: pub(e instanceof Error ? e.message : 'erro') });
+      return null;
+    });
+    if (ns) itens.push({ nome: 'NS da zona', estado: 'novo', detalhe: 'iguais aos do registo: ' + ns });
+  }
   // conferência no DNS público: o que ainda não chegou aparece a laranja (costuma propagar em minutos)
   if (temEmail) {
     for (const p of await conferirEmailDns(d, getServerHost())) itens.push({ nome: p, estado: 'pendente', detalhe: 'ainda não se vê no DNS público — pode demorar uns minutos a propagar' });
@@ -359,8 +388,8 @@ async function reprocessarDns(conta: string, d: string, srv: LeituraServidor, li
   return NextResponse.json({ ok: true, aviso, relatorio: itens });
 }
 
-/** Depois de uma alteração na Cloudflare, a zona do servidor (ns1..ns4) acompanha logo — o cron faz o mesmo de 10 em 10
- *  minutos (deploy/vd-dns-sync.py). Não se espera por isto: se o script ainda não estiver instalado, não faz nada. */
+/** Depois de uma alteração no CDN, a zona de reserva no servidor acompanha (deploy/vd-dns-sync.py). Não se espera por isto
+ *  nem é o que publica o domínio: se o script não estiver instalado, não faz nada. */
 function espelharNoServidor(zona: string) {
   if (!DOM.test(zona)) return;
   void executeServerCommand(`[ -x /usr/local/bin/vd-dns-sync ] && (/usr/local/bin/vd-dns-sync --dominio ${q(zona)} >/dev/null 2>&1 &) ; true`, { timeoutMs: 15_000 }).catch(() => null);
@@ -418,7 +447,7 @@ async function lerDominio(req: NextRequest) {
   const w = srv.web[conta]?.[d];
   const raiz = (w?.DOCUMENT_ROOT || `/home/${conta}/web/${d}/public_html/`).replace(/\/+$/, '');
   if (!/^\/home\/[a-z0-9_.-]+\/web\/[a-z0-9.-]+\/public_html$/.test(raiz)) return NextResponse.json({ erro: 'Pasta do site inesperada.' }, { status: 500 });
-  const temZona = !!srv.dns[conta]?.[d];
+  const zs = zonaServidor(conta, d, srv);
   const H = '/usr/local/hestia/bin';
   const site = w && !soDns;
   const subdominios = w && !soDns ? Object.keys(srv.web[conta] || {}).filter((nome) => DOM.test(nome) && nome.endsWith('.' + d)) : [];
@@ -429,7 +458,7 @@ async function lerDominio(req: NextRequest) {
     site ? `echo @@HT; cat ${q(raiz + '/.htaccess')} 2>/dev/null` : '',
     // a versão do PHP que o servidor usa quando o site está no modelo "padrão" (só leitura)
     site ? `echo @@PHPVER; php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;' 2>/dev/null; echo` : '',
-    temZona ? `echo @@DNS; ${H}/v-list-dns-records ${conta} ${d} json` : '',
+    zs ? `echo @@DNS; ${H}/v-list-dns-records ${conta} ${zs} json` : '',
     ...(site ? subdominios.map((nome, i) => `echo @@SUBSSL${i}; ${H}/v-list-web-domain-ssl ${conta} ${nome} json 2>/dev/null`) : []),
   ].filter(Boolean);
   // ao mesmo tempo: o servidor (só se houver algo a ler lá), a Cloudflare e os nameservers públicos
@@ -442,12 +471,12 @@ async function lerDominio(req: NextRequest) {
   ]);
   const sec = secoes(out);
 
-  // a Cloudflare primeiro (é o DNS público); a zona do servidor só quando o domínio não está na Cloudflare
+  // o CDN se for ele a publicar (ou se ainda se está a preparar); senão a zona do servidor, mesmo vazia
   let dns: DnsDominio = dnsCf;
   if (dns.fonte === 'cloudflare') dns = { ...dns, cloudflareAutoritativa: usaNameserversCloudflare(ns) };
-  if (dns.fonte !== 'cloudflare' && temZona) {
+  if (dns.fonte !== 'cloudflare' && (zs || nsSaoDoServidor(ns))) {
     const regs = json<Record<string, Record<string, string>>>(sec.get('DNS'), {});
-    dns = { fonte: 'hestia', zona: d, registos: Object.entries(regs).map(([id, x]) => ({ id, nome: x.RECORD || '@', tipo: (x.TYPE || '').toUpperCase(), valor: x.VALUE || '', ttl: Number(x.TTL) || 14400, prio: x.PRIORITY || undefined })) };
+    dns = { fonte: 'hestia', zona: zs || zonaDe(d), registos: Object.entries(regs).map(([id, x]) => ({ id, nome: x.RECORD || '@', tipo: (x.TYPE || '').toUpperCase(), valor: x.VALUE || '', ttl: Number(x.TTL) || 14400, prio: x.PRIORITY || undefined })) };
   }
   if (soDns) return NextResponse.json({ dns, ns, siteVercel }, { headers: { 'Cache-Control': 'no-store' } });
 
@@ -916,7 +945,7 @@ async function tratarPedido(req: NextRequest) {
     case 'bd-senha':
       if (String(c.senha || '').length < 8) return NextResponse.json({ erro: 'A palavra-passe precisa de pelo menos 8 caracteres.' }, { status: 400 });
       return resposta(hestia.changeDatabasePassword(conta, linhaLimpa(c.nome), String(c.senha)));
-    // DNS: com zona na Cloudflare, muda-se lá (é o DNS público) e a zona do servidor acompanha; sem ela, no servidor
+    // DNS: grava-se onde o domínio está publicado (ver zonaCfQueManda)
     case 'dns-criar': {
       const tipo = linhaLimpa(c.tipo).toUpperCase();
       const nome = linhaLimpa(c.nome) || '@';
@@ -924,9 +953,10 @@ async function tratarPedido(req: NextRequest) {
       const ttl = Number(c.ttl) || 3600;
       if (!['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS', 'SRV', 'CAA'].includes(tipo) || !valor) return NextResponse.json({ erro: 'Tipo ou valor do registo inválido.' }, { status: 400 });
       const zona = zonaDe(d);
-      const zid = await zonaCf(zona);
+      const zid = await zonaCfQueManda(zona);
       if (!zid) {
-        if (srv.dns[conta]?.[d]) return resposta(hestia.addDnsRecord(conta, d, nome, tipo, valor, ttl, linhaLimpa(c.prio) || undefined), false);
+        const zs = zonaServidor(conta, d, srv) || (d === zona && (await publicadoAqui(zona)) ? zona : '');
+        if (zs) return resposta(hestia.addDnsRecord(conta, zs, nome, tipo, valor, ttl, linhaLimpa(c.prio) || undefined), false);
         return NextResponse.json({ erro: 'O DNS deste domínio não está gerido aqui.' }, { status: 400 });
       }
       if (!NA_CLOUDFLARE.includes(tipo)) return NextResponse.json({ erro: 'Por agora só se editam registos A, AAAA, CNAME, TXT e MX.' }, { status: 400 });
@@ -942,9 +972,10 @@ async function tratarPedido(req: NextRequest) {
       const ttl = Number(c.ttl) || 3600;
       if (!id || !valor) return NextResponse.json({ erro: 'Registo inválido.' }, { status: 400 });
       const zona = zonaDe(d);
-      const zid = await zonaCf(zona);
+      const zid = await zonaCfQueManda(zona);
       if (!zid) {
-        if (srv.dns[conta]?.[d]) return resposta(call('v-change-dns-record', [conta, d, id, nome, tipo, valor, linhaLimpa(c.prio), 'yes', String(ttl)]), false);
+        const zs = zonaServidor(conta, d, srv);
+        if (zs) return resposta(call('v-change-dns-record', [conta, zs, id, nome, tipo, valor, linhaLimpa(c.prio), 'yes', String(ttl)]), false);
         return NextResponse.json({ erro: 'Zona não encontrada.' }, { status: 400 });
       }
       if (!NA_CLOUDFLARE.includes(tipo)) return NextResponse.json({ erro: 'Este tipo de registo não se edita aqui.' }, { status: 400 });
@@ -956,8 +987,9 @@ async function tratarPedido(req: NextRequest) {
     case 'dns-apagar': {
       const id = linhaLimpa(c.id);
       const zona = zonaDe(d);
-      const zid = await zonaCf(zona);
-      if (!zid) return srv.dns[conta]?.[d] ? resposta(hestia.deleteDnsRecord(conta, d, id), false) : NextResponse.json({ erro: 'Zona não encontrada.' }, { status: 400 });
+      const zid = await zonaCfQueManda(zona);
+      const zs = zonaServidor(conta, d, srv);
+      if (!zid) return zs ? resposta(hestia.deleteDnsRecord(conta, zs, id), false) : NextResponse.json({ erro: 'Zona não encontrada.' }, { status: 400 });
       const x = await deleteCloudflareDnsRecord(zid, id);
       if (x.ok) espelharNoServidor(zona);
       return resposta(x, false);

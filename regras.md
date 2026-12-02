@@ -724,6 +724,12 @@ pontos um a um — o Silva já teve de os repetir várias vezes.
   `vd-bloqueio-instalar` (cron de 10 em 10 min, `deploy/seguranca/`) volta a criá-lo se alguém o apagar, sempre com `apache2ctl configtest` antes de recarregar. O nginx já resolvia o IP
   verdadeiro por trás da Cloudflare (`cloudflare.inc`). Os ficheiros `apache2.conf_vd-ip-real` por domínio (aamihe, Osher) ficam e são inofensivos.
 
+# O DNS lê-se e grava-se onde o domínio está publicado (Silva, 2/12/2026: «a página de DNS deve ser verdadeira»)
+
+- Nameservers do servidor (`ns1`…`ns4`) → o painel, o «Reprocessar DNS» e o DNS de e-mail leem e gravam na **zona do servidor**, mesmo que haja uma zona no CDN. Nameservers do CDN → CDN. (`src/lib/dns-zona-servidor.ts`; substitui, só para estes domínios, a decisão de 16/10/2026 de o CDN mandar sempre.)
+- Pôr um registo nunca apaga o resto da zona: só mexe no mesmo nome e tipo (`src/lib/dns-zona-plano.ts`, com testes).
+- **Não correr `vd-dns-sync` sobre zonas do CDN inactivas:** apagava da zona publicada o que não está no CDN.
+
 # CPU e memória por conta, certificados e DNS (Silva, 26/10/2026)
 
 - **Cada conta tem o seu CPU e a sua memória, vindos do pacote** — para uma conta não gastar o CPU de todo o servidor e afectar os outros sites. **Nenhum pacote fica "ilimitado"** (nem por
