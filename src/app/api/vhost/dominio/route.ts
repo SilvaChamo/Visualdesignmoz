@@ -607,7 +607,7 @@ async function escreverBloco(conta: string, ficheiro: string, marca: string[], l
   // Lido e escrito como o dono da conta, nunca root + chown: a pasta é do cliente e uma ligação simbólica lá posta
   // faria o root ler ou mudar o dono de um ficheiro do sistema
   // sem a marca no fim a leitura falhou, e o texto do erro não pode ser gravado como conteúdo (aconteceu em .htaccess)
-  const lido = await executeServerCommand(`sudo -u ${conta} sh -c 'if [ -e "$1" ]; then cat -- "$1"; fi && echo @@VH-LIDO@@' _ ${q(ficheiro)}`, { timeoutMs: 20_000 });
+  const lido = await executeServerCommand(`sudo -u ${conta} sh -c 'if [ -e "$1" ]; then cat -- "$1"; fi && echo @@VH-LIDO@@;' _ ${q(ficheiro)}`, { timeoutMs: 20_000 });
   if (!lido.endsWith('@@VH-LIDO@@')) throw new Error('Não foi possível ler o ficheiro do site.');
   const atual = lido.slice(0, -'@@VH-LIDO@@'.length);
   const i = atual.indexOf(marca[0]);
