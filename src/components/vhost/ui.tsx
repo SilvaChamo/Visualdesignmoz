@@ -615,8 +615,8 @@ export function UsersTable({ rows, showCreator = true }: { rows: [string, Accoun
             {cols.filter((c) => ve(c.k)).map((c) => (
               <th key={c.k}>{t(c.t)}</th>
             ))}
-            {/* à esquerda da célula: fica logo depois da última coluna, à vista mesmo quando os botões das linhas passam da largura */}
-            <th className="dt-th-cols" style={{ textAlign: 'left' }}>
+            {/* encostado à direita, por cima do botão «Entrar» das linhas */}
+            <th className="dt-th-cols" style={{ paddingRight: 'calc(12px * var(--z, 1))' }}>
               <EscolherColunas cols={cols} vis={vis} onToggle={alternar} cab />
             </th>
           </tr>
