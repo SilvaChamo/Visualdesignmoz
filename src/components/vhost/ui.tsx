@@ -9,6 +9,7 @@ import { ConsultaPagina, TopoCartao, useVH } from './context';
 import { corUso } from './cor-uso';
 import { ChangeRoleModal } from './modals';
 import { noServidor } from './paginas/acoes';
+import { EscolherColunas, useColunas } from './paginas/componentes';
 import { EN, HX, MENU, ROLES } from './generated/data';
 import { MENU_SO_DOMINIO, itemSoDominio, descFor, findItem, gItem, ico, initials, nomeNivel, route, rotuloItem, soDominioDe } from './state';
 import type { Account, HxState, MenuItem, Role } from './types';
@@ -588,6 +589,17 @@ export function DaHomeCards() {
 
 // Contas (admin: todas / por tipo; revenda: só as que criou)
 export function UsersTable({ rows, showCreator = true }: { rows: [string, Account][]; showCreator?: boolean }) {
+  // o nome fica sempre; as outras escolhem-se no "Colunas", depois de "Estado" (Silva, 2/12/2026)
+  const cols = [
+    { k: 'tipo', t: 'Tipo' },
+    ...(showCreator ? [{ k: 'criador', t: 'Criado por' }] : []),
+    { k: 'pkg', t: 'Pacote' },
+    { k: 'ndom', t: 'Domínios' },
+    { k: 'disk', t: 'Disco' },
+    { k: 'estado', t: 'Estado' },
+  ];
+  const [vis, alternar] = useColunas('painel-contas', cols);
+  const ve = (k: string) => vis.includes(k);
   const vh = useVH();
   const { s, me, t, openM, enterAs } = vh;
   const toggleState = (u: string) => {
@@ -600,13 +612,13 @@ export function UsersTable({ rows, showCreator = true }: { rows: [string, Accoun
         <thead>
           <tr>
             <th>{t('Utilizador')}</th>
-            <th>{t('Tipo')}</th>
-            {showCreator && <th>{t('Criado por')}</th>}
-            <th>{t('Pacote')}</th>
-            <th>{t('Domínios')}</th>
-            <th>{t('Disco')}</th>
-            <th>{t('Estado')}</th>
-            <th></th>
+            {cols.filter((c) => ve(c.k)).map((c) => (
+              <th key={c.k}>{t(c.t)}</th>
+            ))}
+            {/* à esquerda da célula: fica logo depois da última coluna, à vista mesmo quando os botões das linhas passam da largura */}
+            <th className="dt-th-cols" style={{ textAlign: 'left' }}>
+              <EscolherColunas cols={cols} vis={vis} onToggle={alternar} cab />
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -625,14 +637,16 @@ export function UsersTable({ rows, showCreator = true }: { rows: [string, Accoun
                       </div>
                     </div>
                   </td>
-                  <td data-t={t('Tipo')}>
-                    <span className="tag off">{t(ROLES[a.role])}</span>
-                  </td>
-                  {showCreator && <td data-t={t('Criado por')}>{a.creator}</td>}
-                  <td data-t={t('Pacote')}>{a.pkg}</td>
-                  <td data-t={t('Domínios')}>{a.domains.length}</td>
-                  <td data-t={t('Disco')}>{a.disk}</td>
-                  <td data-t={t('Estado')}>{ok ? <span className="tag ok">{t('Ativo')}</span> : <span className="tag off">{t('Suspenso')}</span>}</td>
+                  {ve('tipo') && (
+                    <td data-t={t('Tipo')}>
+                      <span className="tag off">{t(ROLES[a.role])}</span>
+                    </td>
+                  )}
+                  {ve('criador') && <td data-t={t('Criado por')}>{a.creator}</td>}
+                  {ve('pkg') && <td data-t={t('Pacote')}>{a.pkg}</td>}
+                  {ve('ndom') && <td data-t={t('Domínios')}>{a.domains.length}</td>}
+                  {ve('disk') && <td data-t={t('Disco')}>{a.disk}</td>}
+                  {ve('estado') && <td data-t={t('Estado')}>{ok ? <span className="tag ok">{t('Ativo')}</span> : <span className="tag off">{t('Suspenso')}</span>}</td>}
                   <td className="dt-acoes-linha" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                     {u === me ? (
                       <span className="tag off">{t('A sua conta')}</span>
@@ -662,7 +676,7 @@ export function UsersTable({ rows, showCreator = true }: { rows: [string, Accoun
             })
           ) : (
             <tr>
-              <td colSpan={8} className="empty">
+              <td colSpan={vis.length + 2} className="empty">
                 Ainda não há contas aqui
               </td>
             </tr>

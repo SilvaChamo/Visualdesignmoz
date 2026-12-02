@@ -259,6 +259,54 @@ const lerCols = (id: string): string[] | null => {
   }
 };
 
+/** Colunas à vista de uma tabela, escolhidas no "Colunas" e guardadas neste navegador */
+export function useColunas(id: string, cols: { k: string; oculta?: boolean }[]) {
+  const [vis, setVis] = useState<string[]>(() => cols.filter((c) => !c.oculta).map((c) => c.k));
+  useEffect(() => {
+    const saved = lerCols(id);
+    if (saved) setVis(saved.filter((k) => cols.some((c) => c.k === k)));
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toggle = (k: string) => {
+    const next = vis.includes(k) ? vis.filter((x) => x !== k) : cols.filter((c) => vis.includes(c.k) || c.k === k).map((c) => c.k);
+    setVis(next);
+    try {
+      localStorage.setItem('vh-cols-' + id, JSON.stringify(next));
+    } catch {}
+  };
+  return [vis, toggle] as const;
+}
+
+/** O botão "Colunas" e o menu com as colunas a mostrar; `cab`: só o ícone, no cabeçalho da tabela */
+export function EscolherColunas({ cols, vis, onToggle, cab }: { cols: { k: string; t: string }[]; vis: string[]; onToggle: (k: string) => void; cab?: boolean }) {
+  const { t } = useVH();
+  const [aberto, setAberto] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!aberto) return;
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setAberto(false);
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [aberto]);
+  return (
+    <div className={'dt-cols' + (cab ? ' dt-cols-cab' : '')} ref={ref}>
+      <button className={'btn g sm' + (cab ? ' iconbtn' : '')} title={t('Colunas')} aria-label={t('Colunas')} onClick={() => setAberto(!aberto)}>
+        <i className="fa-solid fa-table-columns" />
+        {!cab && t('Colunas')}
+      </button>
+      {aberto && (
+        <div className="menu">
+          {cols.map((c) => (
+            <label key={c.k}>
+              <input type="checkbox" checked={vis.includes(c.k)} onChange={() => onToggle(c.k)} />
+              {t(c.t)}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function DataTable<T>({
   id,
   rows,
@@ -400,17 +448,11 @@ export function DataTable<T>({
   // deslizar, não o cortar quando tem poucas linhas — como o menu "⋯" das linhas
   const [acoesPos, setAcoesPos] = useState<{ top: number; left: number } | null>(null);
   const acoesRef = useRef<HTMLDivElement>(null);
-  const [vis, setVis] = useState<string[]>(() => cols.filter((c) => !c.oculta).map((c) => c.k));
-  const [colsOpen, setColsOpen] = useState(false);
+  const [vis, toggleCol] = useColunas(id, cols);
   const [sel, setSel] = useState<string[]>([]);
   const [sort, setSort] = useState<{ k: string; dir: 1 | -1 } | null>(null);
-  const colsRef = useRef<HTMLDivElement>(null);
   useFormatoData(); // a forma da data mudou (Preferências): desenha-se de novo
 
-  useEffect(() => {
-    const saved = lerCols(id);
-    if (saved) setVis(saved.filter((k) => cols.some((c) => c.k === k)));
-  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!acoesOpen) return;
     const close = (e: MouseEvent) => !acoesRef.current?.contains(e.target as Node) && setAcoesOpen(false);
@@ -427,20 +469,6 @@ export function DataTable<T>({
     };
   }, [acoesOpen, acoesPos]);
   useEffect(() => setPag(1), [q, rows.length]);
-  useEffect(() => {
-    if (!colsOpen) return;
-    const close = (e: MouseEvent) => !colsRef.current?.contains(e.target as Node) && setColsOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [colsOpen]);
-
-  const toggleCol = (k: string) => {
-    const next = vis.includes(k) ? vis.filter((x) => x !== k) : cols.filter((c) => vis.includes(c.k) || c.k === k).map((c) => c.k);
-    setVis(next);
-    try {
-      localStorage.setItem('vh-cols-' + id, JSON.stringify(next));
-    } catch {}
-  };
 
   const shown = useMemo(() => {
     const qq = q.trim().toLowerCase();
@@ -631,24 +659,7 @@ export function DataTable<T>({
       {q && <i className="fa-solid fa-xmark limpar" onClick={() => setQ('')} />}
     </div>
   );
-  const colunas = !semCols && (
-    <div className={'dt-cols' + (colunasNoCabecalho ? ' dt-cols-cab' : '')} ref={colsRef}>
-      <button className={'btn g sm' + (colunasNoCabecalho ? ' iconbtn' : '')} title={t('Colunas')} aria-label={t('Colunas')} onClick={() => setColsOpen(!colsOpen)}>
-        <i className="fa-solid fa-table-columns" />
-        {!colunasNoCabecalho && t('Colunas')}
-      </button>
-      {colsOpen && (
-        <div className="menu">
-          {cols.map((c) => (
-            <label key={c.k}>
-              <input type="checkbox" checked={vis.includes(c.k)} onChange={() => toggleCol(c.k)} />
-              {t(c.t)}
-            </label>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  const colunas = !semCols && <EscolherColunas cols={cols} vis={vis} onToggle={toggleCol} cab={colunasNoCabecalho} />;
 
   const recarregar = !semRecarregar && (
     <button className="btn g sm iconbtn" title={t('Atualizar')} onClick={() => (onRecarregar ? onRecarregar() : toast('Tabela atualizada'))}>
