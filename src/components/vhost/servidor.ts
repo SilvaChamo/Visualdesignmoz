@@ -52,6 +52,8 @@ export interface DadosServidor {
   /** versões PHP instaladas no servidor */
   php: string[];
   lidoEm: string;
+  /** cores com que se vê cada conta (a própria e, para quem gere, as outras), sem logótipo */
+  temas?: Record<string, import('@/lib/vhost-tema-conta').TemaConta>;
   /** há quanto tempo o servidor foi lido, contado no servidor quando a resposta saiu (só em /api/vhost/dados) */
   idadeMs?: number;
 }

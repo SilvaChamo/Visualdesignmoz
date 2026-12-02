@@ -14236,38 +14236,71 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
 
 /* Margens, preenchimento e barras proporcionais ao ecrã (Silva, 23/10/2026): a 1440 px ou mais ficam como estavam (k = 1); abaixo, tudo o que o rodeia o cartão
    principal encolhe com a escala do painel (k = 0,86 a 1000 px): margens de cima e dos lados, preenchimento do cartão e altura das barras do domínio e de
-   Admin/Gestão */
+   Admin/Gestão.
+   Margens iguais e mais curtas (Silva, 2/12/2026): --m é a de fora, a entre cartões e a de dentro de cada cartão */
 .vh {
-   --k: calc(min(var(--fs0, 1), 1) * var(--z, 1))
+   --k: calc(min(var(--fs0, 1), 1) * var(--z, 1));
+   --m: calc(16px * var(--k))
 }
 
 @media (min-width: 769px) {
    .vh main:not(#x) {
-      padding-top: calc(20px * var(--k));
-      padding-left: calc(20px * var(--k));
-      padding-right: calc(20px * var(--k));
-      padding-bottom: calc(20px * var(--k))
+      padding: var(--m)
+   }
+
+   .vh .cols:not(#x),
+   .vh .da-com-lado:not(#x) {
+      gap: var(--m)
+   }
+
+   /* o mesmo dentro dos cartões: entre as caixas empilhadas e entre o conteúdo e a coluna do lado (sem :not(#x), para as
+      regras de cada página continuarem a mandar) */
+   .vh .frm,
+   .vh .tabcard {
+      margin-bottom: var(--m)
+   }
+
+   .vh .mover-layout-2col,
+   .vh .passos-2col {
+      gap: var(--m);
+      margin-bottom: var(--m)
+   }
+
+   .vh .dom-gestao {
+      gap: var(--m)
+   }
+
+   .vh main .cols>.cols-side:not(#x):not(#y),
+   .vh .da-lado:not(#x):not(#y) {
+      padding: var(--m)
    }
 
    .vh .da-main-card:not(#x):not(#y) {
-      padding: calc(24px * var(--k))
+      padding: var(--m)
    }
 
    /* a faixa dos separadores compensa o mesmo preenchimento do cartão (com --z passava 2 px das bordas a 980 px) */
-   .vh .da-main-card:not(#x):not(#y) > .ptabs-faixa:first-child {
-      margin: calc(-24px * var(--k)) calc(-24px * var(--k)) calc(24px * var(--k))
+   .vh .da-main-card:not(#x):not(#y) > :is(.ptabs, .ptabs-faixa):first-child,
+   .vh .pesq-pag:not(#x) {
+      margin: calc(-1 * var(--m)) calc(-1 * var(--m)) var(--m)
+   }
+
+   .vh .bk-agenda-acoes:not(#x) {
+      margin: 0 calc(-1 * var(--m));
+      padding-left: var(--m);
+      padding-right: var(--m)
    }
 
    .vh .da-main-card:not(:has(> .ptabs-faixa)):has(> .card-topo-slot .card-topo-titulo):not(#x):not(#y) {
-      padding-top: calc(19px * var(--k))
+      padding-top: calc(var(--m) - 5px * var(--k))
    }
 
    .vh .da-switcher-bar:not(#x),
    .vh .cols .da-switcher-bar:not(#x) {
       height: calc(40px * var(--k));
-      margin: calc(-20px * var(--k)) calc(-20px * var(--k)) calc(20px * var(--k));
-      padding: 0 calc(20px * var(--k));
-      width: calc(100% + 40px * var(--k))
+      margin: calc(-1 * var(--m)) calc(-1 * var(--m)) var(--m);
+      padding: 0 var(--m);
+      width: calc(100% + 2 * var(--m))
    }
 
    .vh .lvl:not(#x) {

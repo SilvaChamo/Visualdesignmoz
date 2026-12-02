@@ -35,6 +35,8 @@ export interface St {
   acessos: Record<string, string[]>;
   /** Tema do painel de cada plano (Admin › Pacotes › Tema), para as contas que ainda não escolheram outro */
   temasPlano: Record<string, string>;
+  /** Tema de cada conta, como veio com os dados do painel */
+  temasContas: Record<string, import('@/lib/vhost-tema-conta').TemaConta>;
   /** O que o Hestia não guarda de cada pacote (Admin › Pacotes): inodes, funcionalidades do painel, IO… */
   extrasPlano: Record<string, import('./paginas/dados').ExtrasPlano>;
   /** versões PHP instaladas no servidor */
@@ -87,6 +89,7 @@ export function initialState(path: string): St {
       dominio: '',
       acessos: {},
       temasPlano: {},
+      temasContas: {},
       extrasPlano: {},
       php: [],
       login: '',
