@@ -4,7 +4,7 @@ import net from 'net';
 import { Client } from 'ssh2';
 import { requirePanelBootstrapAccess } from '@/lib/panel-api-auth';
 import { getDaSyncAdmin } from '@/lib/da-sync-schema';
-import { clientesDaRevenda } from '@/lib/vhost-revenda';
+import { contaEClientes, contaVista } from '@/lib/seguranca-contas-acesso';
 import { executeServerCommand } from '@/lib/server-ssh-exec';
 import { ADMIN_PY } from '@/lib/vhost-admin-py';
 import { VHOST_DIR } from '@/lib/vhost-email-scripts';
@@ -152,16 +152,15 @@ async function soAdmin() {
   return { ok: true as const };
 }
 
-/** Só o revendedor; devolve a conta dele e as dos clientes que criou */
-async function soRevendedor() {
+/** Só o revendedor; devolve a conta dele e as dos clientes que criou. Ao "entrar como" uma revenda, o administrador manda `?conta=` e
+ *  o pedido corre como se fosse essa revenda (mesma regra do resto do painel: ver contaVista), nunca com os dados de quem tem a sessão. */
+async function soRevendedor(pedida = '') {
   const auth = await requirePanelBootstrapAccess();
   if ('error' in auth) return { erro: NextResponse.json({ erro: 'Inicie sessão no site.' }, { status: 401 }) };
-  if (auth.user.role !== 'reseller') return { erro: NextResponse.json({ erro: 'Só o revendedor vê esta página.' }, { status: 403 }) };
-  const sb = getDaSyncAdmin();
-  if (!sb) return { erro: NextResponse.json({ erro: 'Registo do site indisponível.' }, { status: 503 }) };
-  const meus = await clientesDaRevenda(sb, auth.user.id);
-  if (!meus.eu) return { erro: NextResponse.json({ erro: 'A sua conta do site ainda não está ligada a uma conta do servidor.' }, { status: 403 }) };
-  return { eu: meus.eu, contas: new Set([meus.eu, ...meus.contas]) };
+  if (auth.user.role !== 'reseller' && !(auth.user.role === 'admin' && pedida)) return { erro: NextResponse.json({ erro: 'Só o revendedor vê esta página.' }, { status: 403 }) };
+  const alvo = await contaVista(auth.user.id, pedida);
+  if ('erro' in alvo) return { erro: alvo.erro };
+  return { eu: alvo.conta, contas: await contaEClientes(alvo.sb, alvo.conta) };
 }
 
 export async function GET(req: NextRequest) {
@@ -172,7 +171,7 @@ export async function GET(req: NextRequest) {
     if ('erro' in a) return a.erro;
     return NextResponse.json({ autorizadas: await lerAutorizadas() }, sem);
   }
-  const q = await soRevendedor();
+  const q = await soRevendedor(req.nextUrl.searchParams.get('conta') || '');
   if ('erro' in q) return q.erro;
   try {
     if (ver === 'importar') return NextResponse.json({ autorizado: !!(await lerAutorizadas())[q.eu] }, sem);
@@ -228,7 +227,7 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ ok: true, autorizadas: gravado.autorizadas });
   }
-  const q = await soRevendedor();
+  const q = await soRevendedor(req.nextUrl.searchParams.get('conta') || '');
   if ('erro' in q) return q.erro;
   if (c.acao === 'cpanel-contas') {
     if (!(await lerAutorizadas())[q.eu]) return NextResponse.json({ erro: 'A importação do cPanel está desativada na sua revenda. Peça ao administrador para a ativar.' }, { status: 403 });

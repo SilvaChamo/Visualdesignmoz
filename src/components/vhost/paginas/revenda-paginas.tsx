@@ -131,8 +131,8 @@ export const backupsClientesPagina: ScreenFn = () => ({
 // ---------- IPs: os partilhados e os que o servidor atribuiu à revenda (só para ver; quem os atribui é o administrador) ----------
 type Ip = { ip: string; dono: string; estado: string; nome: string; nat: string; interface: string; mascara: string; contas: number; dominios: number };
 function IpsRevenda() {
-  const { t } = useVH();
-  const { dados, erro, ler } = useGet<{ ips: Ip[] }>(ROTA_REVENDA + '?ver=ips');
+  const { t, me } = useVH();
+  const { dados, erro, ler } = useGet<{ ips: Ip[] }>(ROTA_REVENDA + '?ver=ips&conta=' + encodeURIComponent(me));
   if (!dados) return <Carregando erro={erro} ler={ler} />;
   return (
     <DataTable
@@ -178,8 +178,8 @@ function estadoStxt(r: Stxt): ['ok' | 'w' | 'bad' | 'off', string] {
   return Date.parse(exp) < Date.now() ? ['bad', 'Expirado'] : ['ok', 'Válido'];
 }
 function SecurityTxtRevenda() {
-  const { t } = useVH();
-  const { dados, erro, ler } = useGet<{ dominios: Stxt[] }>(ROTA_REVENDA + '?ver=security-txt');
+  const { t, me } = useVH();
+  const { dados, erro, ler } = useGet<{ dominios: Stxt[] }>(ROTA_REVENDA + '?ver=security-txt&conta=' + encodeURIComponent(me));
   if (!dados) return <Carregando erro={erro} ler={ler} />;
   return (
     <DataTable
@@ -217,7 +217,7 @@ export const securityTxtRevendaPagina: ScreenFn = () => ({ title: 'Security.txt'
 // Só funciona quando o administrador liga o interruptor desta revenda (Admin › Importar contas); por defeito está desligado.
 // Feito: ligar ao servidor remoto e listar as contas (só leitura). Por fazer: copiar as contas escolhidas — escreve-se quando houver o primeiro
 // pedido, com o servidor desse cliente para testar.
-const URL_IMPORTAR = ROTA_REVENDA + '?ver=importar';
+const urlImportar = (me: string) => ROTA_REVENDA + '?ver=importar&conta=' + encodeURIComponent(me);
 /** Linha de passo (texto à esquerda, etiqueta à direita), como as opções das preferências */
 function Opcao({ titulo, sub, children }: { titulo: string; sub?: string; children: ReactNode }) {
   const { t } = useVH();
@@ -243,8 +243,8 @@ function AvisoImportacao({ autorizado }: { autorizado: boolean }) {
 }
 
 function BotaoNovaImportacao() {
-  const { t, nav } = useVH();
-  const { dados } = useGet<{ autorizado: boolean }>(URL_IMPORTAR);
+  const { t, nav, me } = useVH();
+  const { dados } = useGet<{ autorizado: boolean }>(urlImportar(me));
   const ligado = !!dados?.autorizado;
   return (
     <button className="btn r" disabled={!ligado} title={ligado ? undefined : t('Desligada: peça ao administrador para a ligar')} onClick={() => nav('/revenda/importar-contas/nova')}>
@@ -255,8 +255,8 @@ function BotaoNovaImportacao() {
 }
 
 function ImportarCpanel() {
-  const { t } = useVH();
-  const { dados, erro, ler } = useGet<{ autorizado: boolean }>(URL_IMPORTAR);
+  const { t, me } = useVH();
+  const { dados, erro, ler } = useGet<{ autorizado: boolean }>(urlImportar(me));
   if (!dados) return <Carregando erro={erro} ler={ler} />;
   return (
     <>
@@ -300,7 +300,7 @@ type ContaRemota = { conta: string; dominio: string };
 function NovaImportacaoCpanel() {
   const vh = useVH();
   const { t, nav } = vh;
-  const { dados, erro, ler } = useGet<{ autorizado: boolean }>(URL_IMPORTAR);
+  const { dados, erro, ler } = useGet<{ autorizado: boolean }>(urlImportar(vh.me));
   const [f, setF] = useState({ host: '', porta: '22', utilizador: 'root', senha: '' });
   const [aLer, setALer] = useState(false);
   const [contas, setContas] = useState<ContaRemota[] | null>(null);
@@ -310,7 +310,7 @@ function NovaImportacaoCpanel() {
   const carregar = async () => {
     setALer(true);
     try {
-      const r = await fetch(ROTA_REVENDA, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'cpanel-contas', host: f.host, porta: Number(f.porta), utilizador: f.utilizador, senha: f.senha }) });
+      const r = await fetch(ROTA_REVENDA + '?conta=' + encodeURIComponent(vh.me), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'cpanel-contas', host: f.host, porta: Number(f.porta), utilizador: f.utilizador, senha: f.senha }) });
       const j = (await r.json().catch(() => ({}))) as { contas?: ContaRemota[]; erro?: string };
       if (!r.ok || !j.contas) return vh.toast(j.erro || 'Não foi possível ler as contas');
       setContas(j.contas);

@@ -1717,7 +1717,6 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
                                   <span className="lb" title={t(rotuloItem(s, it))}>
                                     {t(rotuloItem(s, it))}
                                   </span>
-                                  {it.opt && <em>{t('opc.')}</em>}
                                   {fechadoAteConfirmar(s, it.id) && <i className="fa-solid fa-lock" style={{ marginLeft: 'auto', fontSize: '0.8em', opacity: 0.6 }} title={t('Disponível quando o serviço estiver pronto')} />}
                                   {avisosMenu[it.id] && (
                                     <b className="nbal" title={avisosMenu[it.id].titulo}>
@@ -1734,8 +1733,8 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
                 )}
               </nav>
               <div className="acct" id="acct" title={t('Conta')} onClick={(e) => openPop('conta', e.currentTarget)}>
-                {/* foto do primeiro e-mail com Gravatar: o da conta, o do perfil de quem entrou, o da conta de entrada; senão as iniciais */}
-                <Avatar a={{ ...a, name: pessoaNome }} outros={[pessoaEmail, st.pessoa?.email, st.acc[st.login]?.email]} />
+                {/* foto do primeiro e-mail com Gravatar: o da conta, o do perfil de quem entrou, o da conta de entrada; senão as iniciais. Ao "entrar como" outra conta, só o e-mail dessa conta (nunca a foto de quem tem a sessão) */}
+                <Avatar a={{ ...a, name: pessoaNome }} outros={st.stack.length ? [pessoaEmail] : [pessoaEmail, st.pessoa?.email, st.acc[st.login]?.email]} />
                 <div className="ai">
                   <span>
                     <b>{pessoaNome}</b>

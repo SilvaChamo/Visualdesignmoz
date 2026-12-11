@@ -27,7 +27,7 @@ export async function pedir(vh: VH, corpo: Record<string, unknown>, ok: string):
   vh.toast('A alterar no servidor…');
   try {
     // no menu Admin do revendedor os mesmos ecrãs falam com a rota da revenda, que só deixa mexer nas contas dele
-    const r = await fetch(vh.s.level === 'revenda' ? ROTA_REVENDA : ROTA, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+    const r = await fetch(vh.s.level === 'revenda' ? ROTA_REVENDA + '?conta=' + encodeURIComponent(vh.me) : ROTA, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
     const j = (await r.json().catch(() => ({}))) as Record<string, unknown>;
     if (!r.ok) {
       vh.toast(String(j.erro || 'A alteração falhou'));
