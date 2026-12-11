@@ -59,7 +59,8 @@ export const MENU: Record<Level, MenuGroup[]> = {
    {"id":"senhas","fa":"fa-key","t":"Mudar senhas","c":"c8","da":"/change-passwords","f":["Mudar a senha de qualquer conta"],"hx":{"s":"sim","cmd":"v-change-user-password","n":""}},
    {"id":"revendedores","fa":"fa-user-tie","t":"Revendedores","c":"c2","da":"/resellers, /resellers/create","f":["Lista de revendedores com pacote, disco e tráfego","Criar, modificar e ver revendedor"],"hx":{"s":"app","cmd":"v-add-user","n":"O servidor não tem revendedores — o painel guarda quem é revendedor e quais clientes são seus (o site já faz isto: Revendedor Essencial/Expandido)"}},
    {"id":"pacotes-revenda","fa":"fa-boxes-stacked","t":"Pacotes de revenda","c":"c4","da":"/reseller-packages","f":["Máximo de clientes, disco e tráfego por revenda","Funcionalidades que a revenda pode dar aos clientes"],"hx":{"s":"app","cmd":"","n":"Limites de revenda controlados pelo painel"}},
-   {"id":"administradores","fa":"fa-user-gear","t":"Administradores","c":"c8","da":"/admins, /admins/create","f":["Lista de administradores","Criar administrador"],"hx":{"s":"parcial","cmd":"v-add-user, v-change-user-role","n":"O acesso de administrador é dado pelo login do painel"}}
+   {"id":"administradores","fa":"fa-user-gear","t":"Administradores","c":"c8","da":"/admins, /admins/create","f":["Lista de administradores","Criar administrador"],"hx":{"s":"parcial","cmd":"v-add-user, v-change-user-role","n":"O acesso de administrador é dado pelo login do painel"}},
+   {"id":"seguranca-contas","fa":"fa-user-shield","t":"Segurança das contas","c":"c1","da":"","f":["Estado de cada conta: sites, formulários e boas práticas","Verificação diária à 01:00"],"hx":{"s":"app","cmd":"","n":"Verificação só de leitura feita pelo servidor"}}
   ]],
   ["Gestão do servidor", [
    {"id":"definicoes","fa":"fa-sliders","t":"Definições do servidor","c":"c8","da":"/settings","f":["Geral: avisos, auto-suspensão, auto-atualização","Servidor: hostname, NS1/NS2, fuso horário","Segurança: senhas fortes, força bruta","E-mail, base de dados e backup"],"hx":{"s":"parcial","cmd":"v-list-sys-config, v-change-sys-config-value, v-change-sys-hostname, v-change-sys-timezone","n":""}},
@@ -121,7 +122,8 @@ export const MENU: Record<Level, MenuGroup[]> = {
    {"id":"clientes","fa":"fa-users","t":"Os meus clientes","c":"c5","da":"/my-users","f":["Clientes desta revenda","Suspender, reativar, mudar pacote","Entrar como o cliente"],"hx":{"s":"parcial","cmd":"v-list-users, v-suspend-user, v-unsuspend-user","n":"Só aparecem as contas que o painel liga a esta revenda"}},
    {"id":"pacotes","fa":"fa-box","t":"Pacotes de cliente","c":"c4","da":"/user-packages","f":["Limites: disco, tráfego, domínios, e-mails, BDs…","Funcionalidades ligar/desligar"],"hx":{"s":"parcial","cmd":"v-list-user-packages, v-add-user-package","n":"Os pacotes são do servidor inteiro — o painel separa os de cada revenda"}},
    {"id":"senhas","fa":"fa-key","t":"Mudar senhas","c":"c8","da":"/change-passwords","f":["Mudar a senha de um cliente seu"],"hx":{"s":"sim","cmd":"v-change-user-password","n":""}},
-   {"id":"modelos-mensagem","fa":"fa-envelope-open-text","t":"Modelos de mensagem","c":"c6","da":"/message-templates","f":["Mensagem de boas-vindas","Mensagem de suspensão"],"hx":{"s":"app","cmd":"","n":""}}
+   {"id":"modelos-mensagem","fa":"fa-envelope-open-text","t":"Modelos de mensagem","c":"c6","da":"/message-templates","f":["Mensagem de boas-vindas","Mensagem de suspensão"],"hx":{"s":"app","cmd":"","n":""}},
+   {"id":"seguranca-contas","fa":"fa-user-shield","t":"Segurança das contas","c":"c1","da":"","f":["Estado de segurança de cada cliente: sites, formulários e boas práticas","Verificação diária à 01:00"],"hx":{"s":"app","cmd":"","n":"Verificação só de leitura feita pelo servidor"}}
   ]],
   ["Gestão do servidor", [
    {"id":"ips","fa":"fa-ethernet","t":"IPs","c":"c2","da":"reseller/ip-config","f":["IPs atribuídos à revenda"],"hx":{"s":"parcial","cmd":"v-change-sys-ip-owner","n":""}},
@@ -182,16 +184,17 @@ export const MENU: Record<Level, MenuGroup[]> = {
    {"id":"ssh","fa":"fa-key","t":"Chaves SSH","c":"c8","da":"/ssh-keys","f":["Adicionar e apagar chaves SSH","Ligar/desligar acesso SSH"],"hx":{"s":"sim","cmd":"v-add-user-ssh-key, v-list-user-ssh-key, v-delete-user-ssh-key, v-change-user-shell","n":""},"feat":"ssh"},
    {"id":"modsecurity","fa":"fa-shield-halved","t":"Firewall de aplicação","c":"c3","da":"/modsecurity","f":["Pedidos bloqueados no seu site"],"hx":{"s":"extra","cmd":"","n":"Usa o ModSecurity instalado pelo administrador"},"opt":true},
    {"id":"git","fa":"fa-code-branch","t":"Git","c":"c4","da":"/git-version","f":["Repositórios ligados a um domínio"],"hx":{"s":"extra","cmd":"","n":"Instalar o Git no servidor; o painel liga o repositório ao domínio pelo agente"},"feat":"git"},
-   {"id":"clamav","fa":"fa-virus-slash","t":"Antivírus","c":"c3","da":"/clamav","f":["Analisar ficheiros e e-mail"],"hx":{"s":"parcial","cmd":"v-add-mail-domain-antivirus","n":"O servidor só analisa o e-mail; analisar ficheiros fica com o agente"},"feat":"clamav"}
+   {"id":"clamav","fa":"fa-virus-slash","t":"Antivírus","c":"c3","da":"/clamav","f":["Analisar ficheiros e e-mail"],"hx":{"s":"parcial","cmd":"v-add-mail-domain-antivirus","n":"O servidor só analisa o e-mail; analisar ficheiros fica com o agente"},"feat":"clamav"},
+   {"id":"estado-conta","fa":"fa-shield-halved","t":"Estado da conta","c":"c3","da":"","f":["Segurança dos sites da conta","Formulários e boas práticas"],"hx":{"s":"app","cmd":"","n":"Relatório da verificação diária do servidor"}}
   ]],
   ["Sistema e ficheiros", [
+   {"id":"recursos","fa":"fa-gauge-high","t":"Uso de recursos","c":"c6","da":"/resource-usage","f":["Disco e tráfego da conta"],"hx":{"s":"parcial","cmd":"v-list-user-stats","n":"CPU/memória por conta não existe no servidor"}},
    {"id":"ficheiros","fa":"fa-folder-open","t":"Gestor de ficheiros","c":"c4","da":"/filemanager","f":["Navegar, criar, editar, carregar","Permissões","Comprimir e extrair"],"hx":{"s":"sim","cmd":"v-add-sys-filemanager","n":"O site já tem um gestor de ficheiros próprio"}},
    {"id":"terminal","fa":"fa-terminal","t":"Terminal","c":"c8","da":"/terminal","f":["Terminal no navegador"],"hx":{"s":"sim","cmd":"v-add-sys-web-terminal","n":""},"feat":"ssh"},
    {"id":"perl","fa":"fa-cubes","t":"Módulos Perl","c":"c5","da":"/perl-modules","f":["Módulos Perl instalados"],"hx":{"s":"app","cmd":"","n":"Lista lida pelo agente"},"feat":"sysinfo"},
    {"id":"info-sistema","fa":"fa-circle-info","t":"Informação do sistema","c":"c8","da":"/system-info","f":["Versões de software do servidor"],"hx":{"s":"sim","cmd":"v-list-sys-info, v-list-sys-php","n":""},"feat":"sysinfo"},
    {"id":"estatisticas","fa":"fa-chart-line","t":"Estatísticas","c":"c6","da":"/stats","f":["Uso da conta e histórico","Estatísticas de visitas (AWStats)"],"hx":{"s":"sim","cmd":"v-list-user-stats, v-add-web-domain-stats","n":""}},
-   {"id":"logs-site","fa":"fa-file-lines","t":"Resumo do site e logs","c":"c7","da":"/domain-statistics","f":["Log de erros e de acessos"],"hx":{"s":"sim","cmd":"v-list-web-domain-accesslog, v-list-web-domain-errorlog","n":""},"feat":"web"},
-   {"id":"recursos","fa":"fa-gauge-high","t":"Uso de recursos","c":"c6","da":"/resource-usage","f":["Disco e tráfego da conta"],"hx":{"s":"parcial","cmd":"v-list-user-stats","n":"CPU/memória por conta não existe no servidor"}}
+   {"id":"logs-site","fa":"fa-file-lines","t":"Resumo do site e logs","c":"c7","da":"/domain-statistics","f":["Log de erros e de acessos"],"hx":{"s":"sim","cmd":"v-list-web-domain-accesslog, v-list-web-domain-errorlog","n":""},"feat":"web"}
   ]],
   ["Extras", [
    {"id":"webmail","fa":"fa-envelope-open","t":"Webmail","c":"c3","da":"/roundcube","f":["Abrir o webmail com entrada automática"],"hx":{"s":"sim","cmd":"v-add-mail-domain-webmail","n":"Webmail do servidor"}},
@@ -262,6 +265,8 @@ export const DESC: Record<string, [string, string]> = {
  "admin/backups": ["Agendar e restaurar cópias de segurança das contas","Schedule and restore account backups"],
  "admin/acessos": ["O que os clientes de cada plano vêem na barra lateral","What each plan's customers see in the sidebar"],
  "admin/forca-bruta": ["Ver tentativas de acesso falhadas e bloquear IPs","See failed login attempts and block IPs"],
+ "admin/seguranca-contas": ["Ver o estado de segurança de cada conta","See each account's security status"],
+ "revenda/seguranca-contas": ["Ver o estado de segurança de cada site","See each site's security status"],
  "admin/firewall": ["Gerir as regras de entrada e de saída","Manage inbound and outbound rules"],
  "admin/processos": ["Ver os processos que mais consomem CPU e memória","See the processes using the most CPU and memory"],
  "admin/fila-email": ["Ver, reenviar ou apagar e-mails em espera","View, resend or delete queued e-mails"],
@@ -302,6 +307,7 @@ export const DESC: Record<string, [string, string]> = {
  "revenda/recursos": ["Espaço e tráfego usados por cada cliente","Disk and bandwidth used by each user"],
  "revenda/tickets": ["Responder aos pedidos de suporte dos seus clientes","Answer your users’ support tickets"],
  "utilizador/inicio": ["Resumo da conta, dos domínios e ações rápidas","Account overview, domains and quick actions"],
+ "utilizador/estado-conta": ["Ver a segurança dos sites da conta","See the security of the account’s sites"],
  "utilizador/dominios": ["Adicionar e gerir os domínios da conta","Add and manage the account’s domains"],
  "utilizador/subdominios": ["Criar subdomínios com pasta própria","Create subdomains with their own folder"],
  "utilizador/dns": ["Ligado ao DNS do Cloudflare: o que alterar aqui muda logo nos registos DNS dos seus domínios","Connected to Cloudflare DNS: what you change here changes your domains' DNS records right away"],

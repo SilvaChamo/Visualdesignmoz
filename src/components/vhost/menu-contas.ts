@@ -21,6 +21,7 @@ const ORDEM = [
   'pacotes-revenda',
   'sites-contas',
   'ligados',
+  'seguranca-contas',
 ];
 
 export function arrumarMenuContas() {

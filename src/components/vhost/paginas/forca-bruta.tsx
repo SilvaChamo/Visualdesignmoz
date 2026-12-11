@@ -11,9 +11,10 @@ import { DataTable, Tabs } from './componentes';
 import { Confirmar } from './pacotes';
 import { Carregando } from './avancado';
 
-type Bloqueado = { ip: string; cadeia: string; desde: string; ate: string | null; mz: boolean };
-type Tentativa = { ip: string; cadeias: string[]; n: number; ultima: string; bloqueado: boolean; mz: boolean };
-type Evento = { data: string; cadeia: string; acao: string; ip: string; mz: boolean };
+type Org = { pais: string; paisNome: string; rede: string } | null;
+type Bloqueado = { ip: string; cadeia: string; desde: string; ate: string | null; mz: boolean; org?: Org };
+type Tentativa = { ip: string; cadeias: string[]; n: number; ultima: string; bloqueado: boolean; mz: boolean; org?: Org };
+type Evento = { data: string; cadeia: string; acao: string; ip: string; mz: boolean; org?: Org };
 type Dados = { bloqueados: Bloqueado[]; tentativas: Tentativa[]; registo: Evento[]; duracoes: Record<string, number> };
 type Aba = 'bloqueados' | 'tentativas' | 'registo';
 
@@ -45,6 +46,20 @@ function Ip({ ip, mz }: { ip: string; mz: boolean }) {
     <span className="fb-ip">
       <code>{ip}</code>
       {mz && <span className="tag ok">{t('Moçambique')}</span>}
+    </span>
+  );
+}
+
+/** Origem do IP: bandeira, país e rede (RDAP); «—» enquanto ainda não foi consultada */
+const bandeira = (c: string) => (/^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map((x) => 0x1f1e6 + x.charCodeAt(0) - 65)) : '');
+const origemTexto = (o?: Org) => (o ? [o.paisNome || o.pais, o.rede].filter(Boolean).join(' ') : '');
+function Origem({ o }: { o?: Org }) {
+  if (!o || !(o.paisNome || o.pais || o.rede)) return <span>—</span>;
+  return (
+    <span title={o.rede} style={{ whiteSpace: 'nowrap' }}>
+      {bandeira(o.pais) && <span style={{ marginRight: 6 }}>{bandeira(o.pais)}</span>}
+      {o.paisNome || o.pais || '—'}
+      {o.rede && <span style={{ marginLeft: 6, fontSize: 12, opacity: 0.65 }}>{o.rede}</span>}
     </span>
   );
 }
@@ -164,10 +179,11 @@ function ForcaBruta() {
           empilhar="tablet"
           rows={dados.bloqueados}
           rowKey={chaveB}
-          search={(r) => r.ip + ' ' + servico(r.cadeia) + (r.mz ? ' moçambique' : '')}
+          search={(r) => r.ip + ' ' + servico(r.cadeia) + ' ' + origemTexto(r.org) + (r.mz ? ' moçambique' : '')}
           empty="Não há IPs bloqueados"
           cols={[
             { k: 'ip', t: 'Endereço IP', sort: (r) => r.ip, cell: (r) => <Ip ip={r.ip} mz={r.mz} /> },
+            { k: 'o', t: 'Origem', sort: (r) => origemTexto(r.org), cell: (r) => <Origem o={r.org} /> },
             { k: 's', t: 'Serviço', sort: (r) => servico(r.cadeia), cell: (r) => <span className={'tag ' + (r.cadeia === 'RECIDIVE' ? 'bad' : 'w')}>{t(servico(r.cadeia))}</span> },
             { k: 'd', t: 'Bloqueado em', ate: 1300, sort: (r) => r.desde, cell: (r) => quando(r.desde) },
             { k: 'a', t: 'Desbloqueia', sort: (r) => r.ate || '9999', cell: (r) => (r.ate ? quando(r.ate) : <span className="fb-manual">{t('Só à mão')}</span>) },
@@ -196,10 +212,11 @@ function ForcaBruta() {
           empilhar="tablet"
           rows={dados.tentativas}
           rowKey={(r) => r.ip}
-          search={(r) => r.ip + ' ' + r.cadeias.map(servico).join(' ') + (r.mz ? ' moçambique' : '')}
+          search={(r) => r.ip + ' ' + r.cadeias.map(servico).join(' ') + ' ' + origemTexto(r.org) + (r.mz ? ' moçambique' : '')}
           empty="Nenhuma tentativa falhada nas últimas 24 horas"
           cols={[
             { k: 'ip', t: 'Endereço IP', sort: (r) => r.ip, cell: (r) => <Ip ip={r.ip} mz={r.mz} /> },
+            { k: 'o', t: 'Origem', sort: (r) => origemTexto(r.org), cell: (r) => <Origem o={r.org} /> },
             { k: 's', t: 'Serviços', cell: (r) => r.cadeias.map((c) => t(servico(c))).join(', ') },
             { k: 'n', t: 'Tentativas', right: true, sort: (r) => r.n, cell: (r) => <b>{r.n}</b> },
             { k: 'u', t: 'Última', ate: 1300, sort: (r) => r.ultima, cell: (r) => quando(r.ultima) },
@@ -225,13 +242,14 @@ function ForcaBruta() {
           empilhar="tablet"
           rows={dados.registo.map((e, i) => ({ ...e, k: String(i) }))}
           rowKey={(r) => r.k}
-          search={(r) => r.ip + ' ' + servico(r.cadeia) + ' ' + (ACAO[r.acao]?.[0] || r.acao)}
+          search={(r) => r.ip + ' ' + servico(r.cadeia) + ' ' + origemTexto(r.org) + ' ' + (ACAO[r.acao]?.[0] || r.acao)}
           empty="Sem registos nas últimas 48 horas"
           cols={[
             { k: 'd', t: 'Data', sort: (r) => r.data, cell: (r) => quando(r.data) },
             { k: 'a', t: 'Acontecimento', cell: (r) => <span className={'tag ' + (ACAO[r.acao]?.[1] || 'off')}>{t(ACAO[r.acao]?.[0] || r.acao)}</span> },
             { k: 's', t: 'Serviço', cell: (r) => t(servico(r.cadeia)) + (r.acao === 'Ban' ? mais(r.cadeia) : '') },
             { k: 'ip', t: 'Endereço IP', cell: (r) => <Ip ip={r.ip} mz={r.mz} /> },
+            { k: 'o', t: 'Origem', cell: (r) => <Origem o={r.org} /> },
           ]}
         />
       )}

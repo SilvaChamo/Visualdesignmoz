@@ -480,6 +480,8 @@ jobs:
             bash scripts/install-backup-schedule-cron.sh
             # avisos de força bruta nas Mensagens dos administradores (como o DirectAdmin fazia no Hetzner)
             bash scripts/install-forca-bruta-cron.sh
+            # verificação diária (01:00) da segurança das contas, para o menu «Segurança das contas» do painel
+            bash scripts/install-seguranca-contas-cron.sh
 
       # Os outros sites do servidor (Silva, 24/10/2026): o deploy só mexe no visualdesignmoz, mas em 23/10 um `pm2 update` deixou o
       # basededadosagro.com (projecto de defesa do Silva) em 502 durante 33 horas sem ninguém reparar. Se um destes sites não

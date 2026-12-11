@@ -8,7 +8,8 @@ import { promises as fs } from 'fs';
 import net from 'net';
 import path from 'path';
 import { hestiaCall } from '@/lib/hestia-client';
-import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { avisarAdmins } from '@/lib/avisos-admin';
+import { origemDeIps, type Origem } from '@/lib/ip-origem';
 
 type Bloqueio = { ip: string; cadeia: string; quando: string };
 
@@ -65,7 +66,7 @@ function dataPt(quando: string): string {
   return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}` : quando;
 }
 
-export function textoAviso(novos: Bloqueio[], mz: net.BlockList | null, primeiraVez: boolean) {
+export function textoAviso(novos: Bloqueio[], mz: net.BlockList | null, primeiraVez: boolean, origens: Record<string, Origem> = {}) {
   const servicos = [...new Set(novos.map((b) => SERVICO_CURTO[b.cadeia] || b.cadeia))];
   const n = novos.length;
   const title = primeiraVez
@@ -75,7 +76,9 @@ export function textoAviso(novos: Bloqueio[], mz: net.BlockList | null, primeira
     .sort((a, b) => b.quando.localeCompare(a.quando))
     .map((b) => {
       const deMz = mz?.check(b.ip, net.isIP(b.ip) === 6 ? 'ipv6' : 'ipv4') ? ' (Moçambique)' : '';
-      return `• ${b.ip}${deMz} — ${SERVICO[b.cadeia] || b.cadeia} — ${dataPt(b.quando)}`;
+      const o = origens[b.ip];
+      const origem = o && (o.paisNome || o.rede) ? ` (${[o.paisNome, o.rede].filter(Boolean).join(', ')})` : '';
+      return `• ${b.ip}${deMz}${origem} — ${SERVICO[b.cadeia] || b.cadeia} — ${dataPt(b.quando)}`;
     });
   const message = [
     primeiraVez
@@ -96,8 +99,13 @@ export async function avisarForcaBruta(): Promise<ResultadoForcaBruta> {
   if (!bloqueios) return { ok: false, erro: 'Não foi possível ler os bloqueios do Vhost' };
 
   let vistos: string[] | null = null;
+  let pendentes: Bloqueio[] = [];
+  let emailEm = 0;
   try {
-    vistos = (JSON.parse(await fs.readFile(ESTADO, 'utf8')) as { vistos?: string[] }).vistos || [];
+    const e = JSON.parse(await fs.readFile(ESTADO, 'utf8')) as { vistos?: string[]; pendentes?: Bloqueio[]; emailEm?: number };
+    vistos = e.vistos || [];
+    pendentes = e.pendentes || [];
+    emailEm = e.emailEm || 0;
   } catch {
     vistos = null; // primeira vez: sem registo
   }
@@ -107,22 +115,26 @@ export async function avisarForcaBruta(): Promise<ResultadoForcaBruta> {
 
   let avisados = 0;
   if (novos.length) {
-    const sb = getSupabaseAdmin();
-    if (!sb) return { ok: false, erro: 'Supabase indisponível' };
-    // user_id das notificações aponta para auth.users (ver error-log.ts): é o profiles.user_id
-    const { data: admins, error } = await sb.from('profiles').select('user_id').eq('role', 'admin');
-    if (error) return { ok: false, erro: 'Não foi possível ler os administradores' };
-    const ids = [...new Set((admins || []).map((a) => a.user_id).filter(Boolean))];
-    const { title, message } = textoAviso(novos, await redesMocambique(), primeiraVez);
-    if (ids.length) {
-      const { error: e2 } = await sb.from('notifications').insert(ids.map((user_id) => ({ user_id, title, message, type: 'warning', category: 'system' })));
-      if (e2) return { ok: false, erro: 'Não foi possível gravar a mensagem' };
-      avisados = ids.length;
+    const origens = await origemDeIps(novos.map((b) => b.ip), 40);
+    const { title, message } = textoAviso(novos, await redesMocambique(), primeiraVez, origens);
+    const r = await avisarAdmins(title, message, { tipo: 'warning' });
+    if (!r.ok) return { ok: false, erro: r.erro };
+    avisados = r.avisados;
+    if (!primeiraVez) pendentes = [...pendentes, ...novos];
+  }
+
+  // e-mail: no máximo um por hora, com todos os bloqueios novos desde o anterior (a primeira leitura só regista o que já estava bloqueado)
+  if (pendentes.length && Date.now() - emailEm >= 3600_000) {
+    const t = textoAviso(pendentes, await redesMocambique(), false, await origemDeIps(pendentes.map((b) => b.ip), 40));
+    const r = await avisarAdmins(t.title, t.message, { email: true, painel: false });
+    if (r.ok && r.emails) {
+      pendentes = [];
+      emailEm = Date.now();
     }
   }
 
   // só os bloqueios que ainda existem (o registo não cresce para sempre)
   await fs.mkdir(path.dirname(ESTADO), { recursive: true });
-  await fs.writeFile(ESTADO, JSON.stringify({ vistos: bloqueios.map(chave), lidoEm: new Date().toISOString() }));
+  await fs.writeFile(ESTADO, JSON.stringify({ vistos: bloqueios.map(chave), pendentes: pendentes.slice(-200), emailEm, lidoEm: new Date().toISOString() }));
   return { ok: true, bloqueados: bloqueios.length, novos: novos.length, avisados, primeiraVez };
 }

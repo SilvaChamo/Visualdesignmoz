@@ -12,6 +12,7 @@ import { estatisticasPagina, ficheirosPagina, infoSistemaPagina, logsPagina, per
 import { backupsPagina, chavesPagina, clamavPagina, cronPagina, gitPagina, handlersPagina, modsecPagina, protegidasPagina, sshPagina, wordpressPagina } from './paginas/avancado';
 import { mensagemTodos } from './paginas/mensagem-todos';
 import { forcaBrutaPagina } from './paginas/forca-bruta';
+import { estadoContaPagina, segurancaContasPagina, segurancaSitesPagina } from './paginas/seguranca-contas';
 import { processosPagina, servicosPagina } from './paginas/servidor-admin';
 import { cronAdminPagina, filaEmailPagina, firewallPagina, ipsPagina, logsAdminPagina, monitorBdPagina, nameserversPagina, rastreioEmailPagina, resumoEmailPagina, usoContasPagina } from './paginas/admin-paginas';
 import { atualizacoesPagina, backupSistemaPagina, backupsAdminPagina, basedirPagina, definicoesPagina, httpdPagina, importarContasPagina, manutencaoPagina, modsecAdminPagina, multiServidorPagina, netdataPagina, pacotesSistemaPagina, redisPagina, securityTxtPagina, softwarePagina, tlsServidorPagina, unitPagina } from './paginas/admin-paginas-2';
@@ -761,6 +762,7 @@ export const SCREENS: Record<string, ScreenFn> = {
   'revenda/inicio': home('Painel de revenda', RevendaWidgets, newClientBtn),
   // botão principal do topo: com a cor do tema e a altura dos outros (como "Novo cliente" no Admin)
   'utilizador/inicio': inicioUtilizador,
+  'utilizador/estado-conta': estadoContaPagina,
   // Gestão de domínios (disponível nos 3 painéis/níveis: admin, revenda e utilizador)
   'admin/dominios': dominios,
   'revenda/dominios': dominios,
@@ -834,6 +836,8 @@ export const SCREENS: Record<string, ScreenFn> = {
   'admin/modelos-mensagem': modelos,
   'admin/senhas': senhas,
   'admin/forca-bruta': forcaBrutaPagina,
+  'admin/seguranca-contas': segurancaContasPagina,
+  'revenda/seguranca-contas': segurancaSitesPagina,
   'admin/processos': processosPagina,
   'admin/servicos': servicosPagina,
   'admin/recursos': usoContasPagina,

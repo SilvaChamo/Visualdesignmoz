@@ -2,6 +2,7 @@ import net from 'net';
 import { NextRequest, NextResponse } from 'next/server';
 import { requirePanelBootstrapAccess } from '@/lib/panel-api-auth';
 import { executeServerCommand } from '@/lib/server-ssh-exec';
+import { origemDeIps } from '@/lib/ip-origem';
 
 export const dynamic = 'force-dynamic';
 
@@ -132,6 +133,10 @@ export async function GET() {
   try {
     const r = await noServidor({ acao: 'listar' });
     if (!r) return NextResponse.json({ erro: 'O servidor não respondeu.' }, { status: 502 });
+    // origem (país e rede) de cada IP: bloqueados primeiro, depois as tentativas e o registo
+    const grupos = ['bloqueados', 'tentativas', 'registo'].map((k) => (Array.isArray(r[k]) ? (r[k] as { ip: string }[]) : []));
+    const org = await origemDeIps(grupos.flat().map((x) => x.ip), 25);
+    for (const g of grupos) for (const x of g) (x as Record<string, unknown>).org = org[x.ip] || null;
     return NextResponse.json(r, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return NextResponse.json({ erro: 'Sem ligação ao servidor.' }, { status: 502 });
