@@ -33,7 +33,7 @@ export function useFotosProdutos(nomes: string[]) {
 }
 
 // a imagem escolhida no computador reduz-se (lado maior 500 px, fundo branco, JPEG) para caber na cotação e no PDF
-function reduzirImagem(f: File): Promise<string> {
+export function reduzirImagem(f: File): Promise<string> {
   return new Promise((ok, falha) => {
     const url = URL.createObjectURL(f)
     const im = new Image()

@@ -13,3 +13,13 @@ export function totaisDaEncomenda(linhas: { precoSemIva: number; unidades: numbe
   const ivaValor = arredondar2(subtotal * (ivaPct / 100))
   return { subtotal, ivaValor, total: arredondar2(subtotal + ivaValor) }
 }
+
+/** 35968 → «35 968,00», como se escreve nas folhas. */
+export function valor2(n: number): string {
+  if (!Number.isFinite(n)) return '–'
+  const [inteiro, dec] = arredondar2(n).toFixed(2).split('.')
+  return `${inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')},${dec}`
+}
+
+/** «COT 2026/0004» → «260004» (só para mostrar; o que se grava não muda). */
+export const numeroCurto = (numero: string) => numero.replace(/^COT 20(\d\d)\/(\d+)$/, '$1$2')

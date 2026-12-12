@@ -4,16 +4,21 @@ import { useEffect, useState, Suspense } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { formatMt } from '@/lib/pricing-catalog';
+import { valor2 } from '@/lib/cotacao-totais';
 import { ENCOMENDA_ADIANTAMENTO_RATE } from '@/lib/encomenda-checkout';
 import { NotchSection } from '@/components/home/NotchSection';
 import { AlertCircle, Printer, ArrowRight } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { useBatchNumeros, displayNumero } from '@/lib/use-batch-numeros';
 import {
-  DocumentCard,
-  DocumentCompanyHeader,
-  DocumentElectronicSeal,
+  CabecalhoTabela,
   DocumentEmbedFrame,
+  FolhaAjustada,
+  FolhaDocumento,
+  LinhaTabela,
+  MeiosDePagamento,
+  TotaisDocumento,
+  imprimirPorId,
 } from '@/components/documents/VisualDesignDocument';
 
 type QuotationRow = {
@@ -40,8 +45,6 @@ type QuotationRow = {
   status: string;
   created_at: string;
 };
-
-const MPESA_NUMBER = '+258 85 73 96 739';
 
 // Mesma percentagem usada na pré-visualização do pedido de cotação
 // (/cotacao, antes de submeter) — o documento final tem de mostrar o mesmo
@@ -150,155 +153,93 @@ function CotacaoDocumentContent() {
   const phasePayment = payments.find((p) => p.phase === facturaPhase) ?? null;
 
   const documentCard = (
-        <DocumentCard embed={embed}>
-
-          {/* Cabeçalho */}
-          <DocumentCompanyHeader />
-
-          <div className="flex flex-col sm:flex-row items-start justify-between gap-4 mb-8">
-            <div className="text-xs text-zinc-600 leading-relaxed">
-              <p className="font-bold text-zinc-800">Empresa: {quotation.empresa}</p>
-              {quotation.nif && <p>NUIT: {quotation.nif}</p>}
-              {quotation.endereco && <p>Província: {quotation.endereco}</p>}
-              {quotation.telefone_institucional && <p>Tele: {quotation.telefone_institucional}</p>}
-              {quotation.email_institucional && <p>Email: {quotation.email_institucional}</p>}
-              {quotation.website && <p>Website: {quotation.website}</p>}
-              {!isFactura && quotation.responsavel !== quotation.empresa && (
-                <>
-                  <div className="border-t border-zinc-200 my-2 w-full" />
-                  <p>Responsável: {quotation.responsavel}{quotation.cargo ? ` — ${quotation.cargo}` : ''}</p>
-                  <p>Contacto: {quotation.telefone}</p>
-                  <p>Email: {quotation.email}</p>
-                </>
-              )}
-            </div>
-            <div className="sm:text-right shrink-0">
-              <h1 className="text-xl font-bold text-black">
-                {documentLabel} Nº {isFactura ? (facturaInvoiceNumber ?? 'a emitir') : numeroCotacao}
-              </h1>
-              {isFactura && (
-                <p className="text-xs font-bold text-red-600 mt-1">
-                  {facturaPhase === 'remainder' ? 'Remanescente — Pago na Totalidade' : 'Adiantamento (75%)'}
-                </p>
-              )}
-              <p className="text-xs text-zinc-500 mt-1">Data de emissão: {dataEmissao}</p>
-            </div>
-          </div>
-
-          {/* Linhas de serviço */}
-          <table className="w-full text-sm mb-8">
-            <thead>
-              <tr className="border-b border-zinc-300 text-left text-xs uppercase tracking-wide text-zinc-500">
-                <th className="pb-2 font-bold">Descrição</th>
-                <th className="pb-2 font-bold text-right">Quantidade</th>
-                <th className="pb-2 font-bold text-right">Preço Unitário</th>
-                <th className="pb-2 font-bold text-right">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <tr key={item.id} className="border-b border-zinc-100">
-                  <td className="py-3">
-                    <span className="font-semibold text-zinc-800">{item.categoria_label}</span>
-                    <br />
-                    <span className="text-zinc-500">{item.produto}</span>
-                  </td>
-                  <td className="py-3 text-right">{item.quantidade}</td>
-                  <td className="py-3 text-right">{item.sob_consulta ? 'Sob Consulta' : `${formatMt(item.preco_unitario_mt)} MT`}</td>
-                  <td className="py-3 text-right font-bold">{item.sob_consulta ? 'Sob Consulta' : `${formatMt(item.total_mt)} MT`}</td>
-                </tr>
-              ))}
-            </tbody>
-            {!allSobConsulta && (
-              <tfoot>
-                <tr>
-                  <td colSpan={3} className="pt-4 text-right text-zinc-600">Subtotal</td>
-                  <td className="pt-4 text-right text-zinc-600">{formatMt(totalMt)} MT</td>
-                </tr>
-                <tr>
-                  <td colSpan={3} className="pt-1 text-right text-zinc-600">IVA ({IVA_PERCENT}%, acrescido)</td>
-                  <td className="pt-1 text-right text-zinc-600">{formatMt(ivaMt)} MT</td>
-                </tr>
-                <tr>
-                  <td colSpan={3} className="pt-2 text-right font-bold text-zinc-900 border-t border-zinc-200">Total da encomenda</td>
-                  <td className="pt-2 text-right font-bold text-zinc-900 border-t border-zinc-200">{formatMt(totalComIvaMt)} MT</td>
-                </tr>
-                {isFactura && (
-                  <tr>
-                    <td colSpan={3} className="pt-2 text-right font-bold text-red-600">
-                      Valor desta factura ({facturaPhase === 'remainder' ? 'Remanescente 25%' : 'Adiantamento 75%'})
-                    </td>
-                    <td className="pt-2 text-right font-bold text-red-600">{formatMt(valorDestaFactura)} MT</td>
-                  </tr>
-                )}
-              </tfoot>
+    <FolhaAjustada>
+      <FolhaDocumento
+        id="quote-print-area"
+        titulo={documentLabel.toUpperCase()}
+        numero={isFactura ? (facturaInvoiceNumber ?? 'a emitir') : numeroCotacao}
+        sobNumero={isFactura ? (facturaPhase === 'remainder' ? 'Remanescente — Pago na Totalidade' : 'Adiantamento (75%)') : undefined}
+        nome={quotation.empresa}
+        dados={
+          <>
+            {quotation.nif && <p>NUIT: {quotation.nif}</p>}
+            {quotation.endereco && <p>Província: {quotation.endereco}</p>}
+            {quotation.telefone_institucional && <p>Tele: {quotation.telefone_institucional}</p>}
+            {quotation.email_institucional && <p>Email: {quotation.email_institucional}</p>}
+            {quotation.website && <p>Website: {quotation.website}</p>}
+            {!isFactura && quotation.responsavel !== quotation.empresa && (
+              <>
+                <p>Responsável: {quotation.responsavel}{quotation.cargo ? ` — ${quotation.cargo}` : ''}</p>
+                <p>Contacto: {quotation.telefone} · {quotation.email}</p>
+              </>
             )}
-          </table>
-
-          {items.some((i) => i.notas) && (
-            <div className="bg-zinc-50 border border-zinc-200 rounded-md p-4 mb-4 text-sm">
-              <p className="text-zinc-700"><span className="font-bold">Notas:</span> {items.find((i) => i.notas)?.notas}</p>
-            </div>
-          )}
-
-          {/* Prazo — só faz sentido antes de a encomenda estar concluída; numa
-              factura já paga não há "prazo a cumprir" para mostrar. */}
-          {!isFactura && (
-            <div className="bg-zinc-50 border border-zinc-200 rounded-md p-4 mb-4 text-sm">
-              <p className="text-zinc-700"><span className="font-bold">Data-limite de entrega pretendida:</span> {dataLimite}</p>
-              <p className="text-xs text-zinc-500 mt-1">Prazo mínimo de execução: 7 dias úteis a partir da aprovação da cotação.</p>
-            </div>
-          )}
-
-          {/* Pagamento — na Cotação são condições (ainda por cumprir); na
-              Factura confirma-se o que já foi efectivamente pago. */}
-          {isFactura ? (
-            <div className="bg-red-50 border border-red-200 rounded-md p-4 text-sm">
-              <p className="font-bold text-zinc-800 mb-2">
-                Pagamento confirmado — {PHASE_LABEL[facturaPhase]}
-              </p>
-              {phasePayment ? (
-                <p className="text-zinc-700">
-                  {formatMt(phasePayment.valor_mt)} MT
-                  {phasePayment.metodo && ` — ${METODO_LABEL[phasePayment.metodo] ?? phasePayment.metodo}`}
-                  {' — confirmado em '}{new Date(phasePayment.confirmed_at).toLocaleDateString('pt-PT')}
-                </p>
-              ) : (
-                <p className="text-zinc-500 text-xs">Ainda não confirmado.</p>
-              )}
-              {facturaPhase === 'remainder' && (
-                <p className="text-xs font-bold text-green-700 mt-2">Encomenda paga na totalidade.</p>
-              )}
-            </div>
-          ) : (
-            <div className="bg-red-50 border border-red-200 rounded-md p-4 text-sm">
-              {allSobConsulta ? (
-                <p className="text-zinc-800">
-                  <span className="font-bold">Condições de pagamento:</span> serviço Sob Consulta — entraremos em contacto para confirmar o valor e as condições de pagamento.
-                </p>
-              ) : (
-                <>
-                  <p className="text-zinc-800">
-                    <span className="font-bold">Condições de pagamento:</span> 75% de adiantamento na aprovação da cotação
-                    ({formatMt(adiantamento)} MT), restante na entrega.
+          </>
+        }
+        totais={!allSobConsulta && (
+          <TotaisDocumento
+            linhas={[['Subtotal (sem IVA)', valor2(totalMt)], [`IVA (${IVA_PERCENT}%)`, valor2(ivaMt)]]}
+            total={['TOTAL DA FACTURA', valor2(totalComIvaMt)]}
+            extra={isFactura ? [`Valor desta factura (${facturaPhase === 'remainder' ? 'Remanescente 25%' : 'Adiantamento 75%'})`, valor2(valorDestaFactura)] : undefined}
+          />
+        )}
+        nota={
+          <>
+            {items.some((i) => i.notas) && <p><span className="font-bold">Notas:</span> {items.find((i) => i.notas)?.notas}</p>}
+            {isFactura ? (
+              <>
+                <p className="font-bold text-zinc-800">Pagamento confirmado — {PHASE_LABEL[facturaPhase]}</p>
+                {phasePayment ? (
+                  <p>
+                    {formatMt(phasePayment.valor_mt)} MT
+                    {phasePayment.metodo && ` — ${METODO_LABEL[phasePayment.metodo] ?? phasePayment.metodo}`}
+                    {' — confirmado em '}{new Date(phasePayment.confirmed_at).toLocaleDateString('pt-PT')}
                   </p>
-                  <p className="text-xs text-zinc-600 mt-1">Adiantamento via M-Pesa: {MPESA_NUMBER}</p>
-                  {someSobConsulta && (
-                    <p className="text-xs text-zinc-600 mt-1">Os itens Sob Consulta acima não entram neste valor — o preço é confirmado à parte.</p>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-
-          {!isFactura && (
-            <p className="text-[11px] text-zinc-400 mt-8 text-center">
-              Cotação válida por 30 dias a partir da data de emissão.
-            </p>
-          )}
-
-          <DocumentElectronicSeal />
-        </DocumentCard>
+                ) : (
+                  <p>Ainda não confirmado.</p>
+                )}
+                {facturaPhase === 'remainder' && <p className="font-bold text-green-700">Encomenda paga na totalidade.</p>}
+              </>
+            ) : (
+              <>
+                {/* antes de concluída: o prazo pedido e as condições (na factura confirma-se o que já foi pago) */}
+                <p><span className="font-bold">Data-limite de entrega pretendida:</span> {dataLimite}. Prazo mínimo de execução: 7 dias úteis a partir da aprovação da cotação.</p>
+                {allSobConsulta ? (
+                  <p>Condições de pagamento: serviço Sob Consulta — entraremos em contacto para confirmar o valor e as condições de pagamento.</p>
+                ) : (
+                  <>
+                    <p>Pagamento: 75% de adiantamento na aprovação da cotação ({formatMt(adiantamento)} MT), restante na entrega.</p>
+                    <MeiosDePagamento />
+                    {someSobConsulta && <p>Os itens Sob Consulta acima não entram neste valor — o preço é confirmado à parte.</p>}
+                  </>
+                )}
+              </>
+            )}
+          </>
+        }
+        data={dataEmissao}
+        rodape={
+          <>
+            {!isFactura && <>Cotação válida por 30 dias a partir da data de emissão.<br /></>}
+            <span className="text-[11px]">VisualDESIGN Services, Lda. · Documento gerado e validado electronicamente — dispensa assinatura manuscrita.</span>
+          </>
+        }
+      >
+        <table className="mt-4 w-full border-collapse text-left">
+          <CabecalhoTabela colunas={[{ t: 'Produto' }, { t: 'Descrição', larga: true }, { t: 'Qtd.', direita: true }, { t: 'P.un.', direita: true }, { t: 'Total', direita: true }]} />
+          <tbody>
+            {items.map((item, k) => (
+              <LinhaTabela key={item.id} k={k}>
+                <td className="whitespace-nowrap px-2 py-2 font-bold">{item.categoria_label}</td>
+                <td className="px-2 py-2">{item.produto}</td>
+                <td className="px-2 py-2 text-right tabular-nums">{item.quantidade}</td>
+                <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{item.sob_consulta ? 'Sob Consulta' : valor2(item.preco_unitario_mt)}</td>
+                <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{item.sob_consulta ? 'Sob Consulta' : valor2(item.total_mt)}</td>
+              </LinhaTabela>
+            ))}
+          </tbody>
+        </table>
+      </FolhaDocumento>
+    </FolhaAjustada>
   );
 
   // Embutido dentro de /encomendas e do painel admin (iframe ou popup) — sem
@@ -345,13 +286,13 @@ function CotacaoDocumentContent() {
       </NotchSection>
 
       <div className="no-print -mt-[16px] relative z-20 bg-zinc-200 dark:bg-black pt-12 pb-2">
-        <div className="max-w-3xl mx-auto px-4">
+        <div className="max-w-4xl mx-auto px-4">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-sm font-bold text-black dark:text-white">{documentLabel} Nº {numeroCotacao}</p>
             <div className="flex gap-3">
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => imprimirPorId('quote-print-area', `${documentLabel} ${numeroCotacao} · ${quotation.empresa}`)}
                 className="inline-flex items-center gap-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 font-bold px-5 py-2.5 rounded-md text-sm hover:opacity-90 transition-opacity"
               >
                 <Printer className="w-4 h-4" />
@@ -370,7 +311,7 @@ function CotacaoDocumentContent() {
       </div>
 
       <NotchSection shape="mid" bg="bg-zinc-200 dark:bg-black" className="notch-print-safe pb-12">
-        <div className="max-w-3xl mx-auto px-4">
+        <div className="max-w-4xl mx-auto px-4">
           {documentCard}
         </div>
       </NotchSection>

@@ -23,7 +23,7 @@ import { sitesContasPagina } from './paginas/sites-contas';
 import { diagnosticoPassagemPagina } from './paginas/diagnostico-passagem';
 import { encomendasPagina } from './paginas/encomendas';
 import { ClientProductsHub } from '@/components/vhost/comuns/ClientProductsHub';
-import { contabilidadePagina, contasEncomendasPagina, gestaoEncomendasPagina } from './paginas/encomendas-admin';
+import { contabilidadePagina, contasEncomendasPagina, cotacaoPagina, gestaoEncomendasPagina } from './paginas/encomendas-admin';
 import { calculadoraImportacaoPagina } from './paginas/calculadora-importacao';
 import { renovacoesAdminPagina, renovacoesClientePagina } from './paginas/renovacoes';
 import { quarentenaPagina } from './paginas/quarentena';
@@ -879,6 +879,7 @@ export const SCREENS: Record<string, ScreenFn> = {
   'admin/contabilidade': contabilidadePagina,
   'admin/contas-encomendas': contasEncomendasPagina,
   'admin/calculadora': calculadoraImportacaoPagina,
+  'admin/cotacao': cotacaoPagina,
   'admin/renovacoes': renovacoesAdminPagina,
   'utilizador/renovacoes': renovacoesClientePagina,
   'admin/quarentena': quarentenaPagina,

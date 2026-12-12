@@ -19,6 +19,8 @@ import {
   Info,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
+import { CabecalhoTabela, FolhaDocumento, LinhaTabela, TotaisDocumento, imprimirPorId } from '@/components/documents/VisualDesignDocument';
+import { valor2 } from '@/lib/cotacao-totais';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { MPESA_NUMBER, EMOLA_NUMBER, BANK_NAME, BANK_ACCOUNT, BANK_NIB } from '@/lib/quotation-payment-info';
@@ -184,6 +186,40 @@ export function RenewalCheckout({ renewalId }: { renewalId: string }) {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      {/* a factura para imprimir ou guardar em PDF (não se vê no ecrã) */}
+      <div className="hidden">
+        <FolhaDocumento
+          id="renovacao-factura"
+          titulo="FACTURA"
+          numero={pedido.invoice_number ?? 'a emitir'}
+          sobNumero={pedido.status === 'confirmed' ? 'Pago' : undefined}
+          nome={clientName}
+          dados={<p>{authUser?.email}</p>}
+          totais={<TotaisDocumento linhas={[]} total={['TOTAL DA FACTURA', valor2(pedido.valor_mt)]} />}
+          nota={
+            <>
+              <p>{METODO_META[pedido.metodo_pagamento].label} · Referência: {referencia}</p>
+              {pedido.metodo_pagamento === 'mpesa' && <p>Número M-Pesa: {MPESA_NUMBER}</p>}
+              {pedido.metodo_pagamento === 'emola' && <p>Número e-Mola: {EMOLA_NUMBER}</p>}
+              {pedido.metodo_pagamento === 'transferencia' && <p>Titular: {BANK_NAME} · Nº Conta: {BANK_ACCOUNT} · NIB: {BANK_NIB}</p>}
+              {pedido.expiration_date && <p>A factura vence em {formatDate(pedido.expiration_date)}.</p>}
+            </>
+          }
+          data={formatDate(pedido.invoice_date ?? pedido.created_at)}
+        >
+          <table className="mt-4 w-full border-collapse text-left">
+            <CabecalhoTabela colunas={[{ t: 'Produto' }, { t: 'Descrição', larga: true }, { t: 'Total', direita: true }]} />
+            <tbody>
+              <LinhaTabela k={0}>
+                <td className="whitespace-nowrap px-2 py-2 font-bold">Renovação de {tipoLabel}</td>
+                <td className="px-2 py-2">{pedido.service_name}</td>
+                <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{valor2(pedido.valor_mt)}</td>
+              </LinhaTabela>
+            </tbody>
+          </table>
+        </FolhaDocumento>
+      </div>
 
       {/* Coluna esquerda: dados do cliente + acção de pagamento */}
       <div className="lg:col-span-8 space-y-5">
@@ -358,10 +394,10 @@ export function RenewalCheckout({ renewalId }: { renewalId: string }) {
 
           <div className="border-t border-slate-100">
             <p className="px-6 pt-4 pb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">Acções Rápidas</p>
-            <button type="button" onClick={() => window.print()} className="w-full flex items-center gap-2.5 px-6 py-3 text-sm text-slate-700 hover:bg-slate-50 border-t border-slate-100">
+            <button type="button" onClick={() => imprimirPorId('renovacao-factura', `Factura ${pedido.invoice_number ?? referencia}`)} className="w-full flex items-center gap-2.5 px-6 py-3 text-sm text-slate-700 hover:bg-slate-50 border-t border-slate-100">
               <Printer className="w-4 h-4 text-slate-400" /> Imprimir Factura
             </button>
-            <button type="button" onClick={() => window.print()} className="w-full flex items-center gap-2.5 px-6 py-3 text-sm text-slate-700 hover:bg-slate-50 border-t border-slate-100">
+            <button type="button" onClick={() => imprimirPorId('renovacao-factura', `Factura ${pedido.invoice_number ?? referencia}`)} className="w-full flex items-center gap-2.5 px-6 py-3 text-sm text-slate-700 hover:bg-slate-50 border-t border-slate-100">
               <FileDown className="w-4 h-4 text-slate-400" /> Download PDF
             </button>
             <button type="button" onClick={() => router.push(PUBLIC_PANEL_ENTRY)} className="w-full flex items-center gap-2.5 px-6 py-3 text-sm text-slate-700 hover:bg-slate-50 border-t border-slate-100">

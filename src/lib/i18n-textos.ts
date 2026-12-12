@@ -1710,6 +1710,13 @@ export const EN: Record<string, string> = {
   "{0} cor": "{0} colour",
   "{0} cores": "{0} colours",
   "até": "up to",
+  // folha única de cotações (12/12/2026)
+  "Subtotal (sem IVA)": "Subtotal (excl. VAT)",
+  "TOTAL DA FACTURA": "INVOICE TOTAL",
+  "Condições de pagamento: serviço Sob Consulta — entraremos em contacto para confirmar o valor e as condições de pagamento.": "Payment terms: price on request — we will contact you to confirm the amount and the payment terms.",
+  "Pagamento: 75% de adiantamento na aprovação da cotação (": "Payment: 75% in advance when the quote is approved (",
+  "VisualDESIGN Services, Lda. · Documento gerado e validado electronicamente — dispensa assinatura manuscrita.": "VisualDESIGN Services, Lda. · Document generated and validated electronically — no handwritten signature required.",
+  "Produto": "Product",
 }
 
 /** Textos que aparecem iguais nas duas línguas (nomes próprios, siglas) — só para a verificação não os apontar. */
