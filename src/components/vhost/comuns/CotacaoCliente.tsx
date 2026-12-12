@@ -8,10 +8,11 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { Mail, MessageCircle, Plus, Printer, Trash2 } from 'lucide-react'
 import { VHContext } from '../context'
-import { cotacaoParaPdf } from './cotacao-pdf'
+import { pdfDaFolha } from './cotacao-pdf'
 import { gravarEstado, lerEstadoSeguro } from './estado-calculadora'
 import { Miniatura, SeletorSemelhantes, useFotosProdutos } from './fotos-produtos'
-import { totaisDaEncomenda } from '@/lib/cotacao-totais'
+import { numeroCurto, totaisDaEncomenda, valor2 } from '@/lib/cotacao-totais'
+import { CabecalhoTabela, FolhaDocumento, LinhaTabela, MeiosDePagamento, TotaisDocumento, imprimirFolha } from '@/components/documents/VisualDesignDocument'
 import { ENCOMENDA_ADIANTAMENTO_RATE, encomendaPaymentSplit } from '@/lib/encomenda-checkout'
 
 export interface ItemCotacao {
@@ -33,10 +34,8 @@ const ROTULO = 'mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-
 const CARTAO = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 @xl:p-6'
 const TITULO = 'text-lg font-bold text-slate-900 dark:text-slate-100'
 const NOTA = 'text-xs leading-relaxed text-slate-500 dark:text-slate-400'
-const VERMELHO = '#b00020'
 
 const ID_DOCUMENTO = 'cci-cotacao-documento'
-const ID_QUADRO = 'cci-cotacao-impressao'
 // o que a cotação diz por omissão (prazo e pagamento); o campo pode mudar-se, e um campo vazio volta a isto
 const PRAZO_PADRAO = '15 dias depois da adjudicação da factura'
 const PAGAMENTO_PADRAO = `${Math.round(ENCOMENDA_ADIANTAMENTO_RATE * 100)}% do valor da encomenda`
@@ -69,13 +68,6 @@ function CampoTexto({ id, rotulo, valor, aoMudar, tipo = 'text', exemplo, soment
       <input id={id} type={tipo} {...(tipo === 'number' ? { inputMode: 'decimal' as const, min: 0, step: 'any' } : {})} value={valor} placeholder={exemplo} readOnly={somenteLeitura} onChange={(e) => aoMudar(e.target.value)} className={CAMPO} />
     </div>
   )
-}
-
-/** 35968 → «35 968,00» (espaço fixo a separar os milhares, como nas cotações da VisualDesign) */
-function valor2(n: number): string {
-  if (!Number.isFinite(n)) return '–'
-  const [inteiro, dec] = (Math.round(n * 100) / 100).toFixed(2).split('.')
-  return `${inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')},${dec}`
 }
 
 const arredondar2 = (n: number) => Math.round(n * 100) / 100
@@ -123,8 +115,6 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
   const [aviso, setAviso] = useState('')
   // a tabela só mostra os campos editáveis e o eliminar/adicionar quando se clica em «Editar»; «Gravar» guarda e volta à vista normal
   const [editar, setEditar] = useState(false)
-  // título original da página enquanto o da cotação está posto para dar nome ao PDF
-  const tituloPagina = useRef<string | null>(null)
 
   // «Gravar»: guarda a cotação editada (campos, tabela, personalização) no servidor (tabela calculadora_estado) e volta a pô-la ao abrir
   const estado = { cliente, contacto, numero, chave, validade, prazo, pagamento, ivaIncluido, ivaPct, personalizacao, edicoes }
@@ -474,7 +464,7 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
   // partilhar a cotação: o e-mail abre o VhostMail com uma mensagem nova, já com a cotação em anexo (PDF igual à folha); o WhatsApp abre com o resumo escrito; nada se envia daqui
   const textoCotacao = () =>
     [
-      `Cotação VisualDesign Nº ${numero.trim() || `COT ${ano}/____`}`,
+      `Cotação VisualDesign Nº ${numeroCurto(numero.trim()) || '______'}`,
       nomeCliente ? `Cliente: ${nomeCliente}` : '',
       '',
       ...linhas.map((l) => `- ${l.nome}: ${l.unidades} × ${valor2(l.unitario)} = ${valor2(l.total)} ${moeda}`),
@@ -486,7 +476,7 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
     ]
       .filter((l, k, a) => l !== '' || a[k - 1] !== '')
       .join('\n')
-  const assuntoCotacao = `Cotação VisualDesign Nº ${numero.trim() || `COT ${ano}/____`}`
+  const assuntoCotacao = `Cotação VisualDesign Nº ${numeroCurto(numero.trim()) || '______'}`
   const vh = useContext(VHContext)
   // o PDF da folha da cotação, igual ao que se vê (usado no e-mail e no WhatsApp)
   async function pdfDaCotacao(): Promise<{ nome: string; b64: string } | null> {
@@ -494,39 +484,7 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
     if (!doc) return null
     setAviso('')
     try {
-      // campos passam a texto, controlos de edição saem, fotos vão dentro e os estilos da página também
-      const copia = copiaLimpa(doc)
-      await Promise.all(
-        Array.from(copia.querySelectorAll('img')).map(async (img) => {
-          const url = new URL(img.getAttribute('src') || '', window.location.href).href
-          try {
-            const blob = await (await fetch(url)).blob()
-            img.src = await new Promise<string>((ok, falha) => {
-              const l = new FileReader()
-              l.onload = () => ok(String(l.result))
-              l.onerror = () => falha(l.error)
-              l.readAsDataURL(blob)
-            })
-          } catch {
-            img.src = url
-          }
-          img.removeAttribute('srcset')
-        }),
-      )
-      const css = Array.from(document.styleSheets)
-        .map((f) => {
-          try {
-            // os url(...) relativos (ficheiros dos tipos de letra) valem em relação à folha de estilos, não à página: passam a absolutos
-            return Array.from(f.cssRules)
-              .map((r) => r.cssText)
-              .join('\n')
-              .replace(/url\(["']?(?!data:|https?:|\/)([^"')]+)["']?\)/g, (_m, u: string) => `url("${new URL(u, f.href || window.location.href).href}")`)
-          } catch {
-            return ''
-          }
-        })
-        .join('\n')
-      const b64 = await cotacaoParaPdf(copia, css, doc.offsetWidth, doc.scrollHeight, getComputedStyle(doc).fontFamily)
+      const b64 = await pdfDaFolha(copiaLimpa(doc), doc)
       return { nome: `Cotacao-${(numero.trim() || `COT ${ano}`).replace(/[^\w.-]+/g, '-')}.pdf`, b64 }
     } catch {
       setAviso('Não foi possível preparar a cotação em PDF.')
@@ -542,7 +500,7 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
     const pdf = await pdfDaCotacao()
     if (!pdf) return
     // o PDF vai inteiro como anexo (o mesmo que se descarrega); o texto da mensagem é só o aviso, sem repetir os itens
-    sessionStorage.setItem('vd-vhostmail-novo', JSON.stringify({ para: encomenda?.email ?? '', assunto: assuntoCotacao, texto: `Bom dia,\n\nSegue em anexo a cotação Nº ${numero.trim() || '____'}${nomeCliente ? ` (${nomeCliente})` : ''}, em PDF.\n\nCumprimentos,\nVisualDesign`, anexo: { nome: pdf.nome, tipo: 'application/pdf', b64: pdf.b64 } }))
+    sessionStorage.setItem('vd-vhostmail-novo', JSON.stringify({ para: encomenda?.email ?? '', assunto: assuntoCotacao, texto: `Bom dia,\n\nSegue em anexo a cotação Nº ${numeroCurto(numero.trim()) || '____'}${nomeCliente ? ` (${nomeCliente})` : ''}, em PDF.\n\nCumprimentos,\nVisualDesign`, anexo: { nome: pdf.nome, tipo: 'application/pdf', b64: pdf.b64 } }))
     vh.nav('/utilizador/email/vhostmail/entrada/' + encodeURIComponent(CONTA_VENDAS))
   }
   // WhatsApp: no telemóvel partilha o próprio PDF; no computador o PDF descarrega e o WhatsApp abre para o anexar (uma ligação do WhatsApp não leva ficheiros)
@@ -588,67 +546,7 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
     const doc = document.getElementById(ID_DOCUMENTO)
     if (!doc) return
     setAviso('')
-    // a folha imprime-se num quadro escondido da própria página: sem janela nova, só a caixa de impressão
-    document.getElementById(ID_QUADRO)?.remove()
-    const quadro = document.createElement('iframe')
-    quadro.id = ID_QUADRO
-    quadro.setAttribute('aria-hidden', 'true')
-    quadro.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'
-    quadro.srcdoc = '<!doctype html><meta charset="utf-8">'
-    const aberto = new Promise<void>((ok) => {
-      quadro.onload = () => ok()
-    })
-    document.body.appendChild(quadro)
-    await aberto
-    const janela = quadro.contentWindow!
-    const d = quadro.contentDocument!
-    // o quadro leva os mesmos estilos da página e só o documento (montado com o DOM, sem escrever HTML à mão)
-    const titulo = `Cotação ${numero.trim() || `COT ${ano}`}${nomeCliente ? ` · ${nomeCliente}` : ''}`
-    d.title = titulo
-    const base = d.createElement('base')
-    base.href = `${window.location.origin}/`
-    d.head.appendChild(base)
-    document.querySelectorAll('link[rel="stylesheet"], style').forEach((n) => d.head.appendChild(d.importNode(n, true)))
-    const folha = d.createElement('style')
-    // o CSS global de impressão (globals.css) esconde tudo menos #quote-print-area: aqui o documento tem de ficar visível; a folha usa a largura da página A4 menos as margens
-    folha.textContent = `@page{size:A4;margin:12mm}html,body{background:#fff!important;margin:0;padding:0}body *{visibility:visible!important}#${ID_DOCUMENTO}{width:auto!important;min-width:0!important;max-width:none!important;border:0!important;box-shadow:none!important;padding:0!important;min-height:272mm!important}`
-    d.head.appendChild(folha)
-    // os campos editáveis passam a texto e os controlos de edição (eliminar, acrescentar) não vão para a folha
-    const copia = doc.cloneNode(true) as HTMLElement
-    const originais = doc.querySelectorAll('input')
-    copia.querySelectorAll('input').forEach((inp, k) => {
-      const sp = document.createElement('span')
-      sp.textContent = originais[k].value
-      sp.style.display = 'block'
-      sp.style.textAlign = getComputedStyle(originais[k]).textAlign
-      inp.replaceWith(sp)
-    })
-    copia.querySelectorAll('[data-sem-imprimir]').forEach((n) => n.remove())
-    d.body.appendChild(d.importNode(copia, true))
-    // espera pelos estilos e pelas imagens antes de abrir a impressão (no máximo 4 s)
-    const prontos = [
-      ...Array.from(d.querySelectorAll('link[rel="stylesheet"]')).map(
-        (l) =>
-          new Promise<void>((ok) => {
-            l.addEventListener('load', () => ok())
-            l.addEventListener('error', () => ok())
-          }),
-      ),
-      ...Array.from(d.images).map((i) => i.decode().catch(() => undefined)),
-    ]
-    await Promise.race([Promise.all(prontos), new Promise((ok) => window.setTimeout(ok, 4000))])
-    // o nome do PDF guardado é o título da página que manda imprimir: põe-se o da cotação e repõe-se depois
-    if (tituloPagina.current === null) tituloPagina.current = document.title
-    document.title = titulo
-    const repor = () => {
-      if (tituloPagina.current !== null) document.title = tituloPagina.current
-      tituloPagina.current = null
-      quadro.remove()
-    }
-    janela.addEventListener('afterprint', repor, { once: true })
-    window.addEventListener('afterprint', repor, { once: true })
-    janela.focus()
-    janela.print()
+    await imprimirFolha(copiaLimpa(doc), `Cotação ${numeroCurto(numero.trim())}${nomeCliente ? ` · ${nomeCliente}` : ''}`)
   }
 
   return (
@@ -714,65 +612,37 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
             {botoesEditar}
           </div>
           <div className="overflow-x-auto" style={modoCliente ? ({ zoom } as React.CSSProperties) : undefined}>
-            {/* o documento (sempre claro, folha A4 com a margem de 12 mm da impressão); é o que se imprime */}
-            <div id={ID_DOCUMENTO} className="mx-auto flex min-h-[297mm] w-[210mm] shrink-0 flex-col bg-white p-[12mm] text-[13px] leading-snug text-zinc-800 shadow-sm" style={{ fontFamily: 'var(--font-site), sans-serif' }}>
-              <div className="flex items-start justify-between gap-6 pb-3">
-                <div>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/assets/Logo - horizontal.jpg" alt="VisualDesign" className="h-14 w-auto object-contain object-left" />
-                </div>
-                <div className="text-right text-zinc-600">
-                  <p className="text-2xl font-extrabold tracking-wide text-zinc-900">COTAÇÃO</p>
-                  <p className="mt-1">
-                    Nº {numero.trim() || `COT ${ano}/____`} · Data: {data}
-                  </p>
-                  <p>Validade: {diasValidade} dias a contar da entrega da cotação</p>
-                </div>
-              </div>
-              {/* a linha vermelha que separa o cabeçalho do corpo: em cima do lado do logo, desce em degrau a 45° para baixo do lado dos detalhes */}
-              <div
-                aria-hidden
-                style={{
-                  height: 12,
-                  backgroundColor: VERMELHO,
-                  clipPath: 'polygon(0 0, 38% 0, calc(38% + 11px) 11px, 100% 11px, 100% 12px, calc(38% + 10.59px) 12px, calc(38% - 0.41px) 1px, 0 1px)',
-                  WebkitPrintColorAdjust: 'exact',
-                  printColorAdjust: 'exact',
-                }}
-              />
-
-              {/* a caixa cinzenta segue o degrau da linha vermelha: mesmos 45°, a 14 px de distância medidos na perpendicular em todo o percurso */}
-              <div
-                className="rounded-[5px] bg-zinc-100 px-4 py-3"
-                style={{
-                  marginTop: 3,
-                  clipPath: 'polygon(0 0, calc(38% - 6.21px) 0, calc(38% + 4.79px) 11px, 100% 11px, 100% 100%, 0 100%)',
-                  WebkitPrintColorAdjust: 'exact',
-                  printColorAdjust: 'exact',
-                }}
-              >
-                <p className="text-zinc-600">Cliente</p>
-                <p className="text-xl font-extrabold text-zinc-900">{nomeCliente || '[NOME DO CLIENTE]'}</p>
-                {encomenda?.endereco && <p className="text-zinc-600">{encomenda.endereco}</p>}
-                <p className="text-zinc-600">Contacto: {contactoSemEmail.trim() || '[NOME E TELEFONE]'}</p>
-                {encomenda?.email && <p className="text-zinc-600">{encomenda.email}</p>}
-              </div>
-
-              <table className="mt-5 w-full border-collapse text-left">
-                <thead>
-                  <tr style={{ backgroundColor: VERMELHO }} className="text-white">
-                    <th className="px-3 py-2 font-bold">Produto</th>
-                    <th className="px-2 py-2 font-bold">Personalização</th>
-                    <th className="px-2 py-2 text-right font-bold">Qtd</th>
-                    <th className="whitespace-nowrap px-2 py-2 text-right font-bold">{`P.un. (${moeda})`}</th>
-                    <th className="whitespace-nowrap px-2 py-2 text-right font-bold">{`Total (${moeda})`}</th>
-                  </tr>
-                </thead>
+            {/* a folha única; é o que se imprime */}
+            <FolhaDocumento
+              id={ID_DOCUMENTO}
+              titulo="COTAÇÃO"
+              numero={numeroCurto(numero.trim()) || '______'}
+              nome={nomeCliente || '[NOME DO CLIENTE]'}
+              dados={
+                <>
+                  {encomenda?.endereco && <p>{encomenda.endereco}</p>}
+                  {contactoSemEmail.trim() && <p>Contacto: {contactoSemEmail.trim()}</p>}
+                  {encomenda?.email && <p>{encomenda.email}</p>}
+                </>
+              }
+              totais={<TotaisDocumento linhas={[['Subtotal (sem IVA)', valor2(subtotal)], [`IVA (${iva}%)`, valor2(ivaValor)]]} total={['TOTAL DA FACTURA', valor2(totalAPagar)]} />}
+              nota={
+                <>
+                  <p>{ivaIncluido ? `Preços por unidade com logo e IVA de ${iva}% incluídos.` : 'Preços por unidade com logo, sem IVA.'} Prazo de entrega: {prazo.trim() || '[PRAZO]'}.</p>
+                  <p>Pagamento: {pagamentoNaFolha.trim() || '[CONDIÇÕES DE PAGAMENTO]'}.</p>
+                  <MeiosDePagamento />
+                </>
+              }
+              data={data}
+              rodape={`Cotação válida por ${diasValidade} dias contados a partir da data da recepção.`}
+            >
+              <table className="mt-4 w-full border-collapse text-left">
+                <CabecalhoTabela colunas={[{ t: 'Produto', larga: true }, { t: 'Descrição' }, { t: 'Qtd.', direita: true }, { t: 'P.un.', direita: true }, { t: 'Total', direita: true }]} />
                 <tbody>
                   {linhas.map((l, k) => (
                     // linhas intercaladas com fundo cinzento claro (também na folha impressa)
-                    <tr key={l.id} className="border-b border-zinc-200 align-middle" style={k % 2 === 1 ? { backgroundColor: '#f4f4f5', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' } : undefined}>
-                      <td className="px-3 py-2">
+                    <LinhaTabela key={l.id} k={k}>
+                      <td className="px-2 py-2">
                         <div className="flex items-center gap-2.5">
                           {(imagens[l.id] || fotoDe(l.nome)) && (
                             <Miniatura
@@ -790,7 +660,7 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
                           {editar ? (
                             <input type="text" aria-label="Produto" value={l.nome} onChange={(e) => mudarLinha(l.id, 'nome', e.target.value)} className={`${EDITAR} text-[11px] font-bold leading-tight`} />
                           ) : (
-                            <span className="text-[11px] font-bold leading-tight">{l.nome}</span>
+                            <span className="font-bold leading-tight">{l.nome}</span>
                           )}
                           {editar && (aoTrocar || modoCliente) && (
                             <SeletorSemelhantes
@@ -816,7 +686,7 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
                           )}
                         </div>
                       </td>
-                      <td className="px-2 py-2">
+                      <td className="w-28 whitespace-nowrap px-2 py-2">
                         {editar ? (
                           <input
                             type="text"
@@ -858,7 +728,7 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
                         )}
                       </td>
                       <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{valor2(l.total)}</td>
-                    </tr>
+                    </LinhaTabela>
                   ))}
                   {editar && (
                     <tr data-sem-imprimir>
@@ -874,57 +744,9 @@ export function CotacaoCliente({ itens, moeda, aoRemover, aoTrocar, aoAutorizado
                       </td>
                     </tr>
                   )}
-                  <tr className="border-b border-zinc-200">
-                    <td colSpan={4} className="px-3 py-2 text-right font-bold">
-                      Subtotal (sem IVA)
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-2 text-right font-bold tabular-nums">{valor2(subtotal)}</td>
-                  </tr>
-                  <tr className="border-b border-zinc-200">
-                    <td colSpan={4} className="px-3 py-2 text-right font-bold">
-                      IVA ({iva}%)
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-2 text-right font-bold tabular-nums">{valor2(ivaValor)}</td>
-                  </tr>
-                  <tr className="border-b border-zinc-200">
-                    <td colSpan={4} className="px-3 py-3 text-right text-[15px] font-extrabold text-zinc-900">
-                      TOTAL DA FACTURA
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-3 text-right text-[15px] font-extrabold tabular-nums" style={{ color: VERMELHO }}>
-                      {valor2(totalAPagar)}
-                    </td>
-                  </tr>
                 </tbody>
               </table>
-
-              {/* da descrição ao fim: informação e aprovação do cliente ficam sempre encostadas ao fundo da folha */}
-              <div className="mt-auto pt-4">
-              <p className="text-zinc-600">
-                {ivaIncluido ? `Preços por unidade com logo e IVA de ${iva}% incluídos.` : 'Preços por unidade com logo, sem IVA.'} Prazo de entrega: {prazo.trim() || '[PRAZO]'}. Pagamento: {pagamentoNaFolha.trim() || '[CONDIÇÕES DE PAGAMENTO]'}.
-              </p>
-
-              <div className="mt-5 rounded-xl p-4" style={{ border: `1px solid ${VERMELHO}` }}>
-                <p className="text-lg font-extrabold text-zinc-900">Aprovação do cliente</p>
-                <p className="mt-1 text-zinc-600">Ao assinar, {nomeCliente || 'o cliente'} aprova o design (posição e cores do logo), os modelos escolhidos e esta cotação.</p>
-                <div className="mt-8 grid grid-cols-4 gap-4 text-zinc-600">
-                  {['Nome', 'Cargo', 'Assinatura e carimbo', 'Data'].map((t) => (
-                    <div key={t} className="border-t border-zinc-800 pt-1">
-                      {t}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="mt-6 flex items-start justify-between gap-4 border-t border-zinc-300 pt-3 text-zinc-600">
-                <span>VisualDesign · visualdesignmoz.com</span>
-                <span className="text-right">
-                  WhatsApp: +258 82 52 88 318 · Mobile: +258 83 44 70 073
-                  <br />
-                  vendas@visualdesignmoz.com
-                </span>
-              </div>
-              </div>
-            </div>
+            </FolhaDocumento>
           </div>
           <div className="mx-auto mt-3 flex w-[210mm] max-w-full flex-wrap items-center justify-end gap-2">{partilhar}</div>
         </div>

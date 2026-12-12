@@ -27,6 +27,7 @@ import { restos } from './24-restos';
 import { php_reaplicar } from './23-php-reaplicar';
 import { diagnostico_passagem } from './25-diagnostico-passagem';
 import { calculadora_importacao } from './26-calculadora-importacao';
+import { cotacao_manual } from './27-cotacao-manual';
 
-const TRADUCOES: Record<string, string> = { ...nucleo, ...nucleo_b, ...comuns_a, ...paginas_pequenas, ...admin_servidor, ...admin_servidor_2, ...contas_sistema, ...suporte, ...email, ...avancado, ...dominios, ...modelos, ...extras, ...mensagens_api, ...mensagens_lib, ...externos, ...php_extensoes, ...modelos_renovacao, ...revenda, ...residuos, ...compras, ...plugins_wp, ...restos, ...php_reaplicar, ...diagnostico_passagem, ...calculadora_importacao };
+const TRADUCOES: Record<string, string> = { ...nucleo, ...nucleo_b, ...comuns_a, ...paginas_pequenas, ...admin_servidor, ...admin_servidor_2, ...contas_sistema, ...suporte, ...email, ...avancado, ...dominios, ...modelos, ...extras, ...mensagens_api, ...mensagens_lib, ...externos, ...php_extensoes, ...modelos_renovacao, ...revenda, ...residuos, ...compras, ...plugins_wp, ...restos, ...php_reaplicar, ...diagnostico_passagem, ...calculadora_importacao, ...cotacao_manual };
 for (const [pt, en] of Object.entries(TRADUCOES)) if (!(pt in EN)) EN[pt] = en;

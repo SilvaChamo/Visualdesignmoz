@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { AdminSectionChromeProvider } from '@/components/vhost/comuns/AdminSectionChrome';
 import { CotacoesSection } from '@/components/vhost/comuns/CotacoesSection';
 import { EncomendasClientesSection } from '@/components/vhost/comuns/EncomendasClientesSection';
+import { CotacaoManual } from '@/components/vhost/comuns/CotacaoManual';
 import { ContabilidadeTable } from '@/components/quotations/ContabilidadeTable';
 import type { ScreenFn } from '../screens';
 import { DESC, EN, MENU } from '../generated/data';
@@ -49,17 +50,28 @@ import { LugarBarraAntiga, PonteBarraAntiga } from './mensagem-todos';
           f: ['Custo por unidade posto no armazém', 'Direitos, IVA, frete e preço com margem'],
           hx: { s: 'app', cmd: '', n: 'Calculadora de custo de importação' },
         },
+        {
+          id: 'cotacao',
+          fa: 'fa-file-invoice-dollar',
+          t: 'Cotação',
+          c: 'c2',
+          da: '—',
+          f: ['Cotações escritas à mão', 'Totais, IVA e número automáticos'],
+          hx: { s: 'app', cmd: '', n: 'Cotação do site da VisualDesign' },
+        },
       ],
     ]);
   }
   DESC['admin/gestao-encomendas'] = ['As encomendas de todos os clientes e as contas de quem encomenda', 'Every client’s orders and the accounts of those who order'];
   DESC['admin/contas-encomendas'] = ['Contas de clientes das encomendas', 'Order clients’ accounts'];
   DESC['admin/calculadora'] = ['Custo por unidade das mercadorias importadas, com direitos, IVA e frete', 'Cost per unit of imported goods, with duty, VAT and freight'];
+  DESC['admin/cotacao'] = ['Escreva a empresa e os itens; os totais, o IVA e o número saem sozinhos', 'Type the company and the items; totals, VAT and number are automatic'];
   DESC['admin/contabilidade'] = ['Receitas, despesas, facturas e pagamentos das encomendas', 'Income, expenses, invoices and payments from orders'];
   const novas: Record<string, string> = {
     Encomendas: 'Orders',
     Contabilidade: 'Accounting',
     Contas: 'Accounts',
+    Cotação: 'Quote',
   };
   for (const [pt, en] of Object.entries(novas)) if (!(pt in EN)) EN[pt] = en;
 }
@@ -119,6 +131,16 @@ export const contabilidadePagina: ScreenFn = () => ({
       <ComBarraAntiga>
         <ContabilidadeTable />
       </ComBarraAntiga>
+    </div>
+  ),
+});
+
+/** Admin › Contabilidade › Cotação: a folha da cotação escrita à mão (Silva, 12/12/2026) */
+export const cotacaoPagina: ScreenFn = () => ({
+  title: 'Cotação',
+  body: (
+    <div className="tw-livre enc-admin">
+      <CotacaoManual />
     </div>
   ),
 });

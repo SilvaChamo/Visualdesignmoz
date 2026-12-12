@@ -14717,6 +14717,35 @@ html.vh-barras-no-cartao .vh .vh-barra-topo.on {
    border-color: var(--line);
    color: var(--ink);
 }
+/* Lista de cotações: títulos das colunas à esquerda e uma linha suave entre as cotações */
+.vh .tbl[data-dt="cotacoes-manuais"] th:not(:last-child) {
+   text-align: left !important;
+}
+@media(min-width:769px) {
+   .vh .tbl[data-dt="cotacoes-manuais"] tbody td {
+      border-bottom: 1px solid var(--line) !important;
+   }
+}
+
+/* no telemóvel cada cotação é um bloco: sem linhas entre os campos (só entre cotações) e nomes das colunas maiores que o texto */
+@media(max-width:768px) {
+   .vh .tbl[data-dt="cotacoes-manuais"] tbody tr:not(:last-child) {
+      border-bottom: 1px solid var(--line) !important;
+   }
+
+   .vh .tbl[data-dt="cotacoes-manuais"] tbody td {
+      border: 0 !important;
+   }
+
+   .vh .tbl[data-dt="cotacoes-manuais"] tbody td[data-t]::before {
+      font-size: calc(15px * var(--fs, 1));
+   }
+}
+/* no tema escuro o cinzento de cima não se lia */
+.vh[data-theme=dark] .tbl td .btn.g.sm {
+   color: var(--ink);
+   border-color: var(--line);
+}
 
 /* Admin › Contabilidade (Silva, 23/10/2026): tabelas, separadores e botões como no resto do painel — sem linhas nas laterais nem sombras,
    com o enquadramento todo à largura do cartão; cabeçalhos das tabelas sem maiúsculas */

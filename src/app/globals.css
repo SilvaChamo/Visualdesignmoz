@@ -523,7 +523,66 @@ samp {
   .no-print {
     display: none !important;
   }
+  .folha-ajustada {
+    zoom: 1 !important;
+  }
+  #quote-print-area.folha-vd {
+    page: folha;
+    width: auto !important;
+    padding: 0 12mm !important;
+    min-height: 272mm !important;
+  }
   @page {
     margin: 12mm;
+  }
+  @page folha {
+    size: A4;
+    margin: 12mm 0;
+  }
+}
+
+/* Folha única: a coluna «Total» dos itens vai a negrito, no ecrã e no papel (é sempre a última). */
+.folha-vd thead + tbody td:last-child:not([colspan]) {
+  font-weight: 700;
+}
+
+.folha-vd thead + tbody td:first-child:not([colspan]) {
+  font-size: 14px; /* nome do produto: fica abaixo dos 15px dos títulos das colunas */
+}
+
+/* Folha única (cotações e facturas) no tema escuro: fundo escuro e tudo legível. Só no ecrã (a impressão e o PDF saem sempre claros). */
+@media screen {
+  /* a classe repetida vence a regra geral do site para .bg-white no tema escuro */
+  .dark .folha-vd.folha-vd.folha-vd.folha-vd {
+    background-color: #1c2028 !important;
+    color: #e5e7eb !important;
+    border-color: #4b5563 !important;
+  }
+  .dark .folha-vd :is(.text-zinc-900, .text-zinc-800) {
+    color: #f9fafb !important;
+  }
+  .dark .folha-vd .text-zinc-600 {
+    color: #cbd5e1 !important;
+  }
+  .dark .folha-vd :is(.folha-par, .folha-faixa) {
+    background: #272c36 !important;
+  }
+  .dark .folha-vd :is(tr, td, .folha-faixa) {
+    border-color: #4b5563 !important;
+  }
+  .dark .folha-vd .folha-linha {
+    background-color: #9ca3af !important;
+  }
+  .dark .folha-vd .folha-traco {
+    background-color: #9ca3af !important;
+  }
+  .dark .folha-vd :is(.folha-total, .text-red-600) {
+    color: #f87171 !important;
+  }
+  .dark .folha-vd .folha-logo-claro {
+    display: none !important;
+  }
+  .dark .folha-vd .folha-logo-escuro {
+    display: block !important;
   }
 }

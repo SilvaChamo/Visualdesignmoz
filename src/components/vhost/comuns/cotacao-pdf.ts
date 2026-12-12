@@ -123,3 +123,32 @@ export async function cotacaoParaPdf(copia: HTMLElement, css: string, largura: n
   for (let i = 0; i < todo.length; i += 0x8000) bin += String.fromCharCode(...todo.subarray(i, i + 0x8000))
   return btoa(bin)
 }
+
+/** O PDF (base64) de uma folha do ecrã: `copia` é o clone já sem campos de edição; as fotos vão dentro e os estilos da página também. */
+export async function pdfDaFolha(copia: HTMLElement, doc: HTMLElement): Promise<string> {
+  await Promise.all(
+    Array.from(copia.querySelectorAll('img')).map(async (img) => {
+      const url = new URL(img.getAttribute('src') || '', window.location.href).href
+      try {
+        img.src = await paraDataUri(await (await fetch(url)).blob())
+      } catch {
+        img.src = url
+      }
+      img.removeAttribute('srcset')
+    }),
+  )
+  const css = Array.from(document.styleSheets)
+    .map((f) => {
+      try {
+        // os url(...) relativos (ficheiros dos tipos de letra) valem em relação à folha de estilos, não à página: passam a absolutos
+        return Array.from(f.cssRules)
+          .map((r) => r.cssText)
+          .join('\n')
+          .replace(/url\(["']?(?!data:|https?:|\/)([^"')]+)["']?\)/g, (_m, u: string) => `url("${new URL(u, f.href || window.location.href).href}")`)
+      } catch {
+        return ''
+      }
+    })
+    .join('\n')
+  return cotacaoParaPdf(copia, css, doc.offsetWidth, doc.scrollHeight, getComputedStyle(doc).fontFamily)
+}

@@ -1,5 +1,6 @@
 import { metodoPagamentoLabel } from '@/lib/quotation-payment-info';
 import { formatMt } from '@/lib/pricing-catalog';
+import { valor2 } from '@/lib/cotacao-totais';
 import { IVA_TAXA, decomporCompra } from '@/lib/iva';
 import {
   CHECKOUT_ITEM_TYPE_LABELS,
@@ -8,10 +9,12 @@ import {
   type CheckoutItemLike,
 } from '@/lib/checkout-item-labels';
 import {
-  DocumentCard,
-  DocumentCompanyHeader,
-  DocumentElectronicSeal,
+  CabecalhoTabela,
   DocumentEmbedFrame,
+  FolhaAjustada,
+  FolhaDocumento,
+  LinhaTabela,
+  TotaisDocumento,
 } from '@/components/documents/VisualDesignDocument';
 
 const DATE_LONG: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'long', year: 'numeric' };
@@ -51,85 +54,57 @@ export function ReciboDocument({ receiptNumber, issuedAt, cliente, compra }: Rec
 
   return (
     <DocumentEmbedFrame>
-      <DocumentCard embed>
-        <DocumentCompanyHeader />
-
-        <div className="flex flex-col sm:flex-row items-start justify-between gap-4 mb-8">
-          <div className="text-xs text-zinc-600 leading-relaxed">
-            <p className="font-bold text-zinc-800">Cliente: {cliente.empresa || cliente.nome || cliente.email || '—'}</p>
-            {cliente.empresa && cliente.nome && <p>Responsável: {cliente.nome}</p>}
-            {cliente.nuit && <p>NUIT: {cliente.nuit}</p>}
-            {cliente.morada && <p>Morada: {cliente.morada}</p>}
-            {cliente.telefone && <p>Tele: {cliente.telefone}</p>}
-            {cliente.email && <p>Email: {cliente.email}</p>}
-          </div>
-          <div className="sm:text-right shrink-0">
-            <h1 className="text-xl font-bold text-black">{tituloDocumento} Nº {receiptNumber ?? 'a emitir'}</h1>
-            <p className="text-xs font-bold text-red-600 mt-1">Pago na Totalidade</p>
-            <p className="text-xs text-zinc-500 mt-1">Data de emissão: {dataEmissao}</p>
-            <p className="text-xs text-zinc-500">
-              Data da compra: {new Date(compra.createdAt).toLocaleDateString('pt-PT', DATE_LONG)}
-            </p>
-          </div>
-        </div>
-
-        {/* Linhas de serviço */}
-        <table className="w-full text-sm mb-8">
-          <thead>
-            <tr className="border-b border-zinc-300 text-left text-xs uppercase tracking-wide text-zinc-500">
-              <th className="pb-2 font-bold">Descrição</th>
-              <th className="pb-2 font-bold text-right">Período</th>
-              <th className="pb-2 font-bold text-right">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {compra.items.map((item, idx) => (
-              <tr key={idx} className="border-b border-zinc-100">
-                <td className="py-3">
-                  <span className="font-semibold text-zinc-800">
-                    {(item.type && CHECKOUT_ITEM_TYPE_LABELS[item.type]) || 'Serviço'}
-                  </span>
-                  <br />
-                  <span className="text-zinc-500">{checkoutItemDetail(item)}</span>
-                </td>
-                <td className="py-3 text-right">{checkoutItemPeriod(item) ?? '—'}</td>
-                <td className="py-3 text-right font-bold">{item.price != null ? `${formatMt(item.price)} MT` : '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td colSpan={2} className="pt-2 text-right text-zinc-600 border-t border-zinc-200">Valor sem IVA</td>
-              <td className="pt-2 text-right text-zinc-600 border-t border-zinc-200">{formatMt(iva.semIvaMt)} MT</td>
-            </tr>
-            <tr>
-              <td colSpan={2} className="text-right text-zinc-600">IVA ({Math.round(IVA_TAXA * 100)}%)</td>
-              <td className="text-right text-zinc-600">{formatMt(iva.ivaMt)} MT</td>
-            </tr>
-            <tr>
-              <td colSpan={2} className="pt-2 text-right font-bold text-zinc-900 border-t border-zinc-200">Total pago</td>
-              <td className="pt-2 text-right font-bold text-zinc-900 border-t border-zinc-200">{formatMt(compra.totalMt)} MT</td>
-            </tr>
-          </tfoot>
-        </table>
-
-        <p className="text-xs text-zinc-500 -mt-6 mb-8">{iva.acrescentado
-            ? `Os preços das linhas não incluem IVA; acresce IVA à taxa de ${Math.round(IVA_TAXA * 100)}%.`
-            : `Os preços das linhas incluem IVA à taxa de ${Math.round(IVA_TAXA * 100)}%.`}</p>
-
-        {/* Pagamento — o que foi efectivamente pago e confirmado. */}
-        <div className="bg-red-50 border border-red-200 rounded-md p-4 text-sm">
-          <p className="font-bold text-zinc-800 mb-2">Pagamento confirmado</p>
-          <p className="text-zinc-700">
-            {formatMt(compra.totalMt)} MT
-            {` — ${metodoPagamentoLabel(compra.metodoPagamento)}`}
-            {' — confirmado em '}{new Date(compra.paidAt).toLocaleDateString('pt-PT')}
-          </p>
-          <p className="text-xs font-bold text-green-700 mt-2">Compra paga na totalidade.</p>
-        </div>
-
-        <DocumentElectronicSeal />
-      </DocumentCard>
+      <FolhaAjustada>
+        <FolhaDocumento
+          id="quote-print-area"
+          titulo={tituloDocumento.toUpperCase()}
+          numero={receiptNumber ?? 'a emitir'}
+          sobNumero="Pago na Totalidade"
+          nome={cliente.empresa || cliente.nome || cliente.email || '—'}
+          dados={
+            <>
+              {cliente.empresa && cliente.nome && <p>Responsável: {cliente.nome}</p>}
+              {cliente.nuit && <p>NUIT: {cliente.nuit}</p>}
+              {cliente.morada && <p>Morada: {cliente.morada}</p>}
+              {cliente.telefone && <p>Tele: {cliente.telefone}</p>}
+              {cliente.email && <p>Email: {cliente.email}</p>}
+            </>
+          }
+          totais={<TotaisDocumento linhas={[['Valor sem IVA', valor2(iva.semIvaMt)], [`IVA (${Math.round(IVA_TAXA * 100)}%)`, valor2(iva.ivaMt)]]} total={['Total pago', valor2(compra.totalMt)]} />}
+          nota={
+            <>
+              <p>
+                {iva.acrescentado
+                  ? `Os preços das linhas não incluem IVA; acresce IVA à taxa de ${Math.round(IVA_TAXA * 100)}%.`
+                  : `Os preços das linhas incluem IVA à taxa de ${Math.round(IVA_TAXA * 100)}%.`}
+              </p>
+              <p className="font-bold text-zinc-800">Pagamento confirmado</p>
+              <p>
+                {formatMt(compra.totalMt)} MT
+                {` — ${metodoPagamentoLabel(compra.metodoPagamento)}`}
+                {' — confirmado em '}{new Date(compra.paidAt).toLocaleDateString('pt-PT')}
+              </p>
+              <p className="font-bold text-green-700">Compra paga na totalidade.</p>
+            </>
+          }
+          data={`${dataEmissao} · Data da compra: ${new Date(compra.createdAt).toLocaleDateString('pt-PT', DATE_LONG)}`}
+          rodape={<span className="text-[11px]">VisualDESIGN Services, Lda. · Documento gerado e validado electronicamente — dispensa assinatura manuscrita.</span>}
+        >
+          <table className="mt-4 w-full border-collapse text-left">
+            <CabecalhoTabela colunas={[{ t: 'Produto' }, { t: 'Descrição', larga: true }, { t: 'Período', direita: true }, { t: 'Total', direita: true }]} />
+            <tbody>
+              {compra.items.map((item, idx) => (
+                <LinhaTabela key={idx} k={idx}>
+                  <td className="whitespace-nowrap px-2 py-2 font-bold">{(item.type && CHECKOUT_ITEM_TYPE_LABELS[item.type]) || 'Serviço'}</td>
+                  <td className="px-2 py-2">{checkoutItemDetail(item)}</td>
+                  <td className="whitespace-nowrap px-2 py-2 text-right">{checkoutItemPeriod(item) ?? '—'}</td>
+                  <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{item.price != null ? valor2(item.price) : '—'}</td>
+                </LinhaTabela>
+              ))}
+            </tbody>
+          </table>
+        </FolhaDocumento>
+      </FolhaAjustada>
     </DocumentEmbedFrame>
   );
 }

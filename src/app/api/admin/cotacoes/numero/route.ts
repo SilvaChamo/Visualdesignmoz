@@ -7,6 +7,19 @@ import { getSupabaseAdmin } from '@/lib/supabase-admin'
 // Pedir outra vez a mesma chave devolve o mesmo número. A chave é o batch_id da encomenda do site ou um identificador de cotação livre.
 const CHAVE = /^[0-9a-zA-Z-]{8,64}$/
 
+// o número que a próxima cotação vai levar, só para mostrar na folha: não o reserva nem o gasta
+export async function GET() {
+  const auth = await requireAdminOrReseller()
+  if ('error' in auth) return auth.error
+  if (auth.user.role !== 'admin') return NextResponse.json({ success: false, error: 'Acção restrita a administradores.' }, { status: 403 })
+  const supabase = getSupabaseAdmin()
+  if (!supabase) return NextResponse.json({ success: false, error: 'Supabase Service Role não configurado.' }, { status: 503 })
+  const ano = new Date().getUTCFullYear()
+  const { data, error } = await supabase.from('cotacao_counters').select('last_sequence').eq('year', ano).maybeSingle()
+  if (error) return NextResponse.json({ success: false, error: 'Não foi possível ler o número.' }, { status: 500 })
+  return NextResponse.json({ success: true, numero: `COT ${ano}/${String((data?.last_sequence ?? 0) + 1).padStart(4, '0')}` })
+}
+
 export async function POST(req: Request) {
   const corpo = (await req.json().catch(() => null)) as { chave?: unknown } | null
   const chave = typeof corpo?.chave === 'string' ? corpo.chave : ''
