@@ -51,6 +51,8 @@ export interface VH {
   setBrand: (b: { name: string; logo: string }) => void;
   openSearch: () => void;
   logout: () => void;
+  /** Termina a sessão neste aparelho e abre a entrada do painel, que volta ao ecrã onde se estava */
+  novaSessao: () => void;
 }
 
 export const VHContext = createContext<VH | null>(null);

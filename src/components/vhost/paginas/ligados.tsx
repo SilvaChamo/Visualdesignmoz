@@ -85,6 +85,8 @@ import { dataDe } from '../datas';
     Ligado: 'Online',
     Inativo: 'Idle',
     agora: 'now',
+    'A sua sessão terminou. É preciso iniciar uma nova sessão': 'Your session has ended. You need to start a new session',
+    'Fazer login': 'Log in',
   };
   for (const [pt, en] of Object.entries(novas)) if (!(pt in EN)) EN[pt] = en;
 }
@@ -256,6 +258,20 @@ function Ligados() {
     else void carregarLista();
   }, [aba, idSessao, carregarLista, carregarDetalhe]);
 
+  // sem sessão, «Tentar de novo» não chega: o botão leva à entrada do painel, que volta a este ecrã
+  if (!dados && erro === 'Inicie sessão.')
+    return (
+      <div className="imp">
+        <i className="fa-solid fa-triangle-exclamation" />
+        <div>{t('A sua sessão terminou. É preciso iniciar uma nova sessão')}</div>
+        <button className="btn g sm" onClick={ler}>
+          {t('Tentar de novo')}
+        </button>
+        <button className="btn r sm" onClick={vh.novaSessao}>
+          {t('Fazer login')}
+        </button>
+      </div>
+    );
   if (!dados) return <Carregando erro={erro} ler={ler} />;
   const agora = dados.agora;
 

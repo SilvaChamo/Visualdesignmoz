@@ -1288,6 +1288,9 @@ export function VisualHostApp({ versao = 'dev', dados = null, tema = null, semSe
     logout: () => {
       sair();
     },
+    novaSessao: () => {
+      irParaEntradaDoPainel(ref.current.path || '/');
+    },
   };
 
   const screenKey = GLOBAL[s.page] ? (s.gsub ? s.page + '/' + s.gsub : s.page) : level + '/' + s.page;
