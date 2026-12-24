@@ -13,6 +13,7 @@
  * O IP: o nginx está à frente do Apache e, com o mod_rpaf ligado, o Apache regista o IP do próprio servidor. Nos sites onde está
  * o ficheiro `apache2.conf_vd-ip-real` (ver regras.md) o IP é o verdadeiro; nos outros fica vazio ("IP indisponível").
  */
+import { ehEvidencia } from '@/lib/vhost-evidencia';
 import { createHash } from 'crypto';
 import { executeServerCommand } from '@/lib/server-ssh-exec';
 import { lerServidor } from '@/lib/vhost-servidor';
@@ -385,14 +386,6 @@ function enriquecerBloqueio(linha: { acao: string }, b: Bloqueio | null): { resu
 
 // ---------- sessões ----------
 const hashUa = (ua: string) => createHash('md5').update(ua).digest('hex').slice(0, 8);
-
-function ehEvidencia(r: Registo): boolean {
-  const p = semQuery(r.caminho);
-  if (p === '/wp-login.php') return r.metodo === 'POST' && r.estado >= 300 && r.estado < 400;
-  if (p.startsWith('/wp-admin/')) return r.estado === 200 && !/^\/wp-admin\/(admin-ajax|admin-post|load-|css\/|js\/|images\/)/.test(p);
-  if (p.startsWith('/wp-json/wp/v2/')) return r.metodo !== 'GET' && r.metodo !== 'HEAD' && r.estado >= 200 && r.estado < 300;
-  return false;
-}
 
 function juntarRepeticoes(linhas: LinhaActividade[]): LinhaActividade[] {
   const out: LinhaActividade[] = [];
