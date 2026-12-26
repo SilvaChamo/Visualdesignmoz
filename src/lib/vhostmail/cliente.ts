@@ -214,7 +214,7 @@ export const CLIENTE_JS = String.raw`
     var p=pasta(k);delete ERRO[k];CARG[k]=true;TENT[k]=true;
     if(!M.some(function(m){return m._p===p})){
       var cc=lerCache(p);
-      if(cc&&cc.length){var ms=cc.map(function(x){return conv(x,p)});ms.sort(function(a,b){return b._q-a._q});M=M.concat(ms);CARG[k]=false;renderAll();CARG[k]=true}
+      if(cc){var ms=cc.map(function(x){return conv(x,p)});ms.sort(function(a,b){return b._q-a._q});M=M.concat(ms);CARG[k]=false;renderAll();CARG[k]=true}
     }
     var pr=api('lista',{pasta:p,max:150}).then(function(r){
       gravaCache(p,r.mensagens||[]);
@@ -766,7 +766,10 @@ export const CLIENTE_JS = String.raw`
          (chegou correio novo) não refaz o e-mail que se está a ler (o texto, a posição e a resposta em curso ficam como estão) ---- */
   var CHE='vm-estado:'+END,ULE='',SALVO={},GRAVA_E=false,FUNDO=false,HR='';
   try{SALVO=JSON.parse(localStorage.getItem(CHE)||'{}')||{}}catch(e){SALVO={}}
+  /* a pasta escolhida noutra caixa da barra (lê-se uma vez, depois de a página recarregar) */
+  var PEDIDA='';try{PEDIDA=sessionStorage.getItem('vd-vhostmail-pasta')||'';sessionStorage.removeItem('vd-vhostmail-pasta')}catch(e){}
   function pastaInicial(){
+    if(PEDIDA&&A_FOLDERS[PEDIDA])return PEDIDA;
     if(C.pasta==='sent')return 'sent';
     return SALVO.f&&A_FOLDERS[SALVO.f]?SALVO.f:'inbox';
   }
@@ -830,10 +833,23 @@ export const CLIENTE_JS = String.raw`
   window.addEventListener('focus',sonda);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)sonda()});
 
-  /* ---- várias caixas na barra: as que se adicionam ficam por baixo da que está aberta (a lista guarda-se neste navegador); tocar numa abre-a.
+  /* ---- várias caixas na barra: cada uma mantém o seu lugar e expande-se aí mesmo, até a pessoa a fechar (a lista guarda-se neste navegador); tocar numa mostra as pastas; tocar numa pasta abre-a.
      Só se mostram as que ESTA sessão pode abrir: o navegador pode ter sido usado por outra conta do painel, por isso o servidor confirma a
      lista e as que não são desta sessão saem (até lá não se mostra nenhuma). Cada caixa pode ser removida da barra sem tocar no servidor. ---- */
-  var CONFIRMADAS=null;
+  var CONFIRMADAS=null,ROLAGEM=0;
+  /* ao trocar de caixa a página recarrega: a barra volta a pintar-se igual (caixas já confirmadas e posição), sem esperar pelo servidor */
+  var TROCA=null;try{TROCA=JSON.parse(sessionStorage.getItem('vd-vhostmail-troca')||'null');sessionStorage.removeItem('vd-vhostmail-troca')}catch(e){}
+  if(TROCA){CONFIRMADAS=TROCA.c;ROLAGEM=TROCA.r}
+  /* ao abrir o VhostMail, a caixa aberta é a primeira da lista (aberta por defeito); trocando pela barra, ninguém muda de lugar */
+  if(!TROCA&&END)gravaContas([END].concat(lerContas().filter(function(y){return y!==END})));
+  /* as outras caixas expandidas e as que têm o «Mais» aberto: ficam assim até a pessoa as fechar */
+  var EXP=(TROCA&&TROCA.e)||[],MAIS=(TROCA&&TROCA.x)||[];
+  function troca(L,c,sim){return L.filter(function(y){return y!==c}).concat(sim?[c]:[])}
+  function pastasDe(c){
+    var mais=MAIS.indexOf(c)>=0;
+    var p=function(f){var d=FOLDERS[f];return d?'<div class="fold" data-vmf="'+f+'" data-vmfc="'+esc(c)+'" data-tip-side="'+d[0]+'">'+ic(d[1])+'<span>'+d[0]+'</span></div>':''};
+    return '<div class="folders">'+S.main.map(p).join('')+'<div class="fold ftog" data-vmm="'+esc(c)+'">'+ic(mais?'chevron-up':'chevron-down')+'<span>'+(mais?'Menos':'Mais')+'</span></div>'+(mais?S.more.map(p).join(''):'')+'</div>';
+  }
   function lerContas(){var L=[];try{L=JSON.parse(localStorage.getItem('vd-vhostmail-contas')||'[]')}catch(e){}return Array.isArray(L)?L:[]}
   function gravaContas(L){try{localStorage.setItem('vd-vhostmail-contas',JSON.stringify(L))}catch(e){}}
   function contas(){
@@ -851,7 +867,7 @@ export const CLIENTE_JS = String.raw`
         /* mostram-se só as da conta desta caixa (j.contas): o administrador vê todas as caixas do servidor e não pode ver as de outra conta
            (nem as do servidor) por baixo desta; as que não são desta sessão (j.validas) saem da lista, as de outras contas dela ficam guardadas */
         CONFIRMADAS=j.validas.filter(function(c){return (j.contas||[]).indexOf(c)>=0});
-        gravaContas([END].concat(o.filter(function(c){return j.validas.indexOf(c)>=0})));
+        gravaContas(contas().filter(function(c){return c===END||j.validas.indexOf(c)>=0}));
         renderSide();
       }).catch(function(){});
   })();
@@ -867,10 +883,12 @@ export const CLIENTE_JS = String.raw`
     _rsCaixas();
     var div=$('#sfolders .sdiv');if(!div)return;
     var ou=outras(),x=function(c){return '<button type="button" class="vm-rm" data-vmrm="'+esc(c)+'" title="Remover do VhostMail" aria-label="Remover do VhostMail">'+ic('x')+'</button>'};
+    var aberta=$('#sfolders .acct[data-act=acct]'),L=contas();
+    /* cada caixa fica no seu lugar: as que vêm antes da aberta na lista ficam por cima dela, as outras por baixo das pastas */
     ou.forEach(function(c){
-      div.insertAdjacentHTML('beforebegin','<div class="acct closed" data-vmc="'+esc(c)+'">'+ic('chevron-down','chev')+'<span class="av">'+esc(c.charAt(0).toUpperCase())+'</span><span class="em">'+esc(c)+'</span>'+x(c)+'</div>');
+      (aberta&&L.indexOf(c)<L.indexOf(END)?aberta:div).insertAdjacentHTML('beforebegin','<div class="acct'+(EXP.indexOf(c)<0?' closed':'')+'" data-vmc="'+esc(c)+'">'+ic('chevron-down','chev')+'<span class="av">'+esc(c.charAt(0).toUpperCase())+'</span><span class="em">'+esc(c)+'</span>'+x(c)+'</div>'+(EXP.indexOf(c)<0?'':pastasDe(c)));
     });
-    var aberta=$('#sfolders .acct[data-act=acct]');if(aberta&&ou.length)aberta.insertAdjacentHTML('beforeend',x(END));
+    if(aberta&&ou.length)aberta.insertAdjacentHTML('beforeend',x(END));
   };
   /* remover a caixa só do VhostMail (deixa de aparecer na barra); a caixa e os e-mails ficam no servidor. Se for a que está aberta, abre-se outra
      das que ficam; é pelo × da linha (ou clique direito / toque longo na linha, que serve também na barra compacta). */
@@ -886,8 +904,21 @@ export const CLIENTE_JS = String.raw`
   document.addEventListener('click',function(e){
     var r=e.target&&e.target.closest&&e.target.closest('[data-vmrm]');
     if(r){e.stopImmediatePropagation();e.preventDefault();removerConta(r.dataset.vmrm);return}
+    var p=e.target&&e.target.closest&&e.target.closest('[data-vmf]');
+    if(p){
+      e.stopImmediatePropagation();e.preventDefault();
+      try{
+        sessionStorage.setItem('vd-vhostmail-pasta',p.dataset.vmf);
+        sessionStorage.setItem('vd-vhostmail-troca',JSON.stringify({c:(CONFIRMADAS||[]).concat(END),r:$('#sfolders').scrollTop,e:troca(EXP,END,S.acctOpen),x:troca(MAIS,END,S.showMore)}));
+      }catch(er){}
+      /* a escolha fica logo marcada, enquanto a outra caixa carrega */
+      $$('#sfolders .fold.sel').forEach(function(f){f.classList.remove('sel')});p.classList.add('sel');
+      window.vhostmailAbrirConta(p.dataset.vmfc);return
+    }
     var x=e.target&&e.target.closest&&e.target.closest('[data-vmc]');
-    if(x){e.stopImmediatePropagation();e.preventDefault();if(window.vhostmailAbrirConta)window.vhostmailAbrirConta(x.dataset.vmc);else try{parent.postMessage({vhostmail:1,acao:'abrir:'+x.dataset.vmc},location.origin)}catch(er){}}
+    if(x){e.stopImmediatePropagation();e.preventDefault();EXP=troca(EXP,x.dataset.vmc,EXP.indexOf(x.dataset.vmc)<0);renderSide();return}
+    var m=e.target&&e.target.closest&&e.target.closest('[data-vmm]');
+    if(m){e.stopImmediatePropagation();e.preventDefault();MAIS=troca(MAIS,m.dataset.vmm,MAIS.indexOf(m.dataset.vmm)<0);renderSide()}
   },true);
   document.addEventListener('contextmenu',function(e){
     var l=e.target&&e.target.closest&&e.target.closest('#sfolders .acct');if(!l||!outras().length)return;
@@ -900,7 +931,9 @@ export const CLIENTE_JS = String.raw`
   /* ---- arranque ---- */
   if(!END){toast('Abra o VhostMail a partir de uma conta de e-mail');return}
   S.folder=pastaInicial();
+  if(TROCA)S.showMore=MAIS.indexOf(END)>=0;
   renderAll();
+  if(TROCA){var sc=$('#sfolders');if(sc)sc.scrollTop=ROLAGEM}
   /* a cotação enviada pela calculadora: abre a mensagem nova já com o assunto, o texto e a cotação em anexo (só falta escolher o destinatário e enviar) */
   try{
     var pj=sessionStorage.getItem('vd-vhostmail-novo');
@@ -927,12 +960,35 @@ export const CLIENTE_JS = String.raw`
   /* a caixa de entrada e a lista de pastas pedem-se ao mesmo tempo (antes uma esperava pela outra) */
   var pp=refPastas();
   if(S.folder==='inbox')carregar('inbox');
-  pp.then(function(){S.folder=pastaInicial();return carregar(S.folder)}).then(function(){restaurarAberta()}).catch(function(e){ERRO[S.folder]=e.message||'Não foi possível ler a caixa.';renderAll()});
+  /* diz ao painel que já há dados no ecrã (é quando a caixa nova toma o lugar da anterior) */
+  function pronto(){if(window.parent!==window)try{parent.postMessage({vhostmail:1,acao:'pronto'},location.origin)}catch(e){}}
+  if(lerCache(pasta(S.folder)))pronto();
+  /* de antemão, uma de cada vez e sem redesenhar: as outras pastas desta caixa e a entrada das outras caixas, para abrirem logo */
+  function deAntemao(){
+    var fila=Promise.resolve();
+    S.main.concat(S.more).forEach(function(k){
+      if(!A_FOLDERS[k]||k==='starred'||k==='sched'||k===S.folder)return;
+      fila=fila.then(function(){
+        var p=pasta(k);if(CARR[k]||!PAS.some(function(x){return x.n===p}))return;
+        return apiRede('lista',{pasta:p,max:150}).then(function(r){gravaCache(p,r.mensagens||[])},function(){});
+      });
+    });
+    outras().slice(0,8).forEach(function(c){
+      fila=fila.then(function(){
+        return fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({end:c,acao:'lista',pasta:'INBOX',max:150})})
+          .then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.mensagens)localStorage.setItem('vm-lista:'+c+':INBOX',JSON.stringify(j.mensagens.slice(0,150)))}).catch(function(){});
+      });
+    });
+  }
+  pp.then(function(){S.folder=pastaInicial();return carregar(S.folder)}).then(function(){pronto();restaurarAberta();setTimeout(deAntemao,1500)}).catch(function(e){ERRO[S.folder]=e.message||'Não foi possível ler a caixa.';pronto();renderAll()});
 })();
 `;
 
 // o que o maquete tinha e não faz nada na caixa real sai da vista (nada fica como ligação morta)
 export const CLIENTE_CSS = String.raw`
+/* trocar de caixa recarrega a página: a anterior fica no ecrã até a nova estar pintada (sem piscar) */
+@view-transition{navigation:auto}
+::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
 /* × para remover a caixa só do VhostMail: aparece ao apontar a linha da conta (no telemóvel está sempre à vista; na barra compacta fica escondido) */
 .acct .vm-rm{margin-left:auto;width:22px;height:22px;display:none;place-items:center;border:0;background:transparent;color:inherit;border-radius:4px;cursor:pointer;padding:0;flex:none}
 .acct:hover .vm-rm{display:grid}

@@ -21,7 +21,10 @@ function Vhostmail({ pasta, conta }: { pasta: PastaVhostmail; conta: string }) {
   const tema = vh.s.theme;
   const plano = vh.a.hpkg || vh.a.pkg || '';
   const espera = useContext(EsperaPagina);
-  const quadro = useRef<HTMLIFrameElement>(null);
+  const moldura = useRef<HTMLDivElement>(null);
+  // ao trocar de caixa há dois quadros: o que se vê e, escondido, o da caixa nova até ter os dados (sem piscar)
+  const [quadros, setQuadros] = useState<{ id: number; src: string | null }[]>([{ id: 0, src: null }]);
+  const [mostrarNovo] = useState(() => () => setQuadros((q) => q.slice(-1)));
   const carregou = useRef<(() => void) | null>(null);
   // o tema só conta ao abrir; depois muda-se por mensagem, sem recarregar a caixa
   const [temaInicial] = useState(tema);
@@ -35,10 +38,17 @@ function Vhostmail({ pasta, conta }: { pasta: PastaVhostmail; conta: string }) {
     const fim = espera ? espera.comecar() : null;
     const t = setTimeout(() => fim?.(), 8000);
     const ouvir = (e: MessageEvent) => {
-      if (e.origin !== location.origin || e.source !== quadro.current?.contentWindow) return;
-      const d = e.data as { vhostmail?: number; acao?: string } | null;
+      const lista = Array.from(moldura.current?.querySelectorAll('iframe') || []);
+      const de = lista.findIndex((f) => f.contentWindow === e.source);
+      if (e.origin !== location.origin || de < 0) return;
+      const d = e.data as { vhostmail?: number; acao?: string; q?: string } | null;
       if (!d?.vhostmail || typeof d.acao !== 'string') return;
-      if (d.acao === 'voltar') nav('/utilizador/email');
+      if (d.acao === 'pronto') {
+        if (de > 0) mostrarNovo();
+      } else if (d.acao === 'trocar' && typeof d.q === 'string') {
+        const novo = '/api/vhost/vhostmail?' + d.q;
+        setQuadros((q) => [q[0], { id: q[q.length - 1].id + 1, src: novo }]);
+      } else if (d.acao === 'voltar') nav('/utilizador/email');
       else if (d.acao.startsWith('abrir:')) {
         const end = d.acao.slice(6).trim().toLowerCase();
         if (/^[^\s@,;:"'<>()]+@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i.test(end)) nav(vhostmailPath('entrada', end));
@@ -57,13 +67,22 @@ function Vhostmail({ pasta, conta }: { pasta: PastaVhostmail; conta: string }) {
   }, [src]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    quadro.current?.contentWindow?.postMessage({ vhostmail: 1, tema }, location.origin);
-  }, [tema]);
+    moldura.current?.querySelectorAll('iframe').forEach((f) => f.contentWindow?.postMessage({ vhostmail: 1, tema }, location.origin));
+  }, [tema, quadros]);
+
+  // se a caixa nova não avisar (ficou sem resposta), mostra-se na mesma ao fim de 8 segundos
+  useEffect(() => {
+    if (quadros.length < 2) return;
+    const t = setTimeout(mostrarNovo, 8000);
+    return () => clearTimeout(t);
+  }, [quadros, mostrarNovo]);
 
   // a moldura ocupa o ecrã todo (a altura vem do CSS, sem medir nada)
   return (
-    <div className="vm-moldura">
-      <iframe ref={quadro} className="vm-quadro" title="VhostMail" src={src} allow="clipboard-write" onLoad={() => carregou.current?.()} />
+    <div ref={moldura} className="vm-moldura">
+      {quadros.map((q, i) => (
+        <iframe key={q.id} className="vm-quadro" style={i ? { visibility: 'hidden' } : undefined} title="VhostMail" src={q.src ?? src} allow="clipboard-write" onLoad={() => carregou.current?.()} />
+      ))}
     </div>
   );
 }
