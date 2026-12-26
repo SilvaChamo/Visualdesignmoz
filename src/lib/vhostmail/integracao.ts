@@ -52,6 +52,8 @@ export const INTEGRACAO_JS = String.raw`
     var q=new URLSearchParams({conta:end,pasta:'entrada',tema:(typeof S!=='undefined'&&S.dark)?'dark':'light',lang:C.dic?'en':'pt'});
     if(C.planoCodigo)q.set('plano',C.planoCodigo);
     if(/[?&]app=1/.test(location.search))q.set('app','1');
+    /* dentro do painel a caixa nova carrega escondida e só toma o lugar desta quando já tem os dados (sem piscar) */
+    if(window.parent!==window){parent.postMessage({vhostmail:1,acao:'trocar',q:q.toString()},location.origin);return}
     location.replace('/api/vhost/vhostmail?'+q.toString());
   };
   var _aam=addAcctModal;
