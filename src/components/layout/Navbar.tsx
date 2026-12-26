@@ -159,7 +159,7 @@ export function Navbar() {
         className={`fixed left-0 right-0 z-[60] bg-black dark:bg-black h-[40px] flex items-center transition-transform duration-200 shadow-lg dark:shadow-none dark:border-b dark:border-white/10 ${showTopBar ? 'translate-y-0 top-0' : '-translate-y-full top-0'
           }`}
       >
-        <div className="max-w-7xl mx-auto w-full px-4 flex justify-between items-center h-full">
+        <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 flex justify-between items-center h-full">
           {/* Coluna Esquerda: Menu inspirado na imagem */}
           <div className="flex items-center gap-3 sm:gap-5">
             {/* Todos os produtos */}

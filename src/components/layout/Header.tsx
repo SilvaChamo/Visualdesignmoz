@@ -237,11 +237,11 @@ export function Header({ isScrolled = false }: { isScrolled?: boolean }) {
       {/* Linha superior — mais suave no layout escuro */}
       <div className={`h-[2.5px] bg-red-600 transition-all duration-300 dark:h-[1px] dark:bg-red-950/45 dark:opacity-80 ${showTopBar ? 'opacity-100' : 'opacity-0'}`}></div>
       
-      <div className="max-w-7xl mx-auto px-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="flex lg:grid lg:grid-cols-[1fr_2fr_1fr] items-center lg:items-stretch h-[70px] w-full gap-2">
           {/* Left Column - Logo */}
           <div className="flex items-center justify-start min-w-0 shrink">
-            <Link href="/" className="flex-shrink-0">
+            <Link href="/" className="flex-shrink-0 -ml-1.5 sm:-ml-[17px]">
               <div className="h-[36px] w-[130px] sm:h-[48px] sm:w-[192px] relative">
                 <Image
                   src="/assets/Logo - horizontal.jpg"
@@ -252,7 +252,7 @@ export function Header({ isScrolled = false }: { isScrolled?: boolean }) {
                   className="object-contain dark:hidden"
                 />
                 <Image
-                  src="/assets/Logo - Branco.png"
+                  src="/assets/Logo - Branco-web.png"
                   alt="VisualDesign Logo"
                   fill
                   priority

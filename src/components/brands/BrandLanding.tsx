@@ -269,7 +269,7 @@ export function BrandLandingBody({ data, recuo = false }: { data: BrandLandingCo
       </NotchSection>
 
       {/* Newsletter */}
-      <NotchSection shape="mid-alt" bg="bg-white dark:bg-[#212121]" className="py-8 sm:py-10">
+      <NotchSection shape="down" bg="bg-white dark:bg-[#212121]" className="py-8 sm:py-10">
         <div className={`container mx-auto max-w-7xl ${lados} relative z-10`}>
           <div className="mx-5 flex flex-col md:flex-row items-center justify-between gap-6 py-2">
             <div className="text-center md:text-left">

@@ -160,7 +160,7 @@ export default async function VisualGiftsPage({ searchParams }: { searchParams: 
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 top-0 -bottom-[3px] bg-black"
                 style={{
-                  '--cl': 'max(24px, calc(50% - 616px))',
+                  '--cl': 'max(0px, calc(50% - 636px))',
                   clipPath:
                     'polygon(var(--cl) 0, calc(100% - var(--cl)) 0, calc(100% - var(--cl)) calc(100% - 24px), calc(100% - var(--cl) - 14px) 100%, calc(var(--cl) + 14px) 100%, var(--cl) calc(100% - 24px))',
                 } as React.CSSProperties}

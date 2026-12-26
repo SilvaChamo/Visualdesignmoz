@@ -219,7 +219,7 @@ export default function WebDesignPage() {
       </NotchSection>
 
       {/* CTA final */}
-      <NotchSection shape="end" bg="bg-zinc-950 dark:bg-black" className="pt-16 pb-16 sm:pt-24 sm:pb-24">
+      <NotchSection shape="down" bg="bg-zinc-950 dark:bg-black" className="pt-16 pb-16 sm:pt-24 sm:pb-24">
         <div className="container mx-auto max-w-7xl px-4 sm:px-6 text-center flex flex-col items-center">
           <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-white mb-3 max-w-2xl">
             Pronto para começar o seu projeto de Web Design?

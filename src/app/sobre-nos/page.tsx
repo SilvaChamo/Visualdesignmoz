@@ -339,7 +339,7 @@ export default function AboutPage() {
       </NotchSection>
 
       {/* CTA Footer Section - bg-zinc-200 dark:bg-black */}
-      <NotchSection shape="end" bg="bg-zinc-200 dark:bg-black" className="py-28">
+      <NotchSection shape="down" bg="bg-zinc-200 dark:bg-black" className="py-28">
         <div className="container mx-auto max-w-7xl px-6">
           <div className="relative overflow-hidden bg-gradient-to-r from-red-50/20 dark:from-red-950/20 to-zinc-200/50 dark:to-zinc-900/10 border border-red-200 dark:border-red-500/20 py-20 px-8 sm:px-16 rounded-3xl text-center space-y-8 shadow-sm">
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[350px] h-[350px] bg-red-500/5 dark:bg-red-500/10 rounded-full blur-[90px] pointer-events-none" />

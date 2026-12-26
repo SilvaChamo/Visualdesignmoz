@@ -1,5 +1,5 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
-import { compressImageToMaxSize } from '@/lib/image-compress';
+import sharp from 'sharp';
 import { DASHBOARDS, eTrabalho } from '@/lib/portfolio-dono';
 
 export type PortfolioSite = {
@@ -76,13 +76,25 @@ async function listarImagens(): Promise<Map<string, string>> {
   return new Map((data || []).map((f) => [f.name, `${balde!.getPublicUrl(f.name).data.publicUrl}?v=${Date.parse(f.updated_at || '') || 0}`]));
 }
 
-export async function guardarImagem(dominio: string, tipo: TipoImagem, bytes: Buffer, mime: string): Promise<string> {
+const MAX_IMAGEM = 70 * 1024;
+
+/** WebP até 70 KB: baixa primeiro a qualidade e só depois a largura */
+export async function otimizarImagem(bytes: Buffer): Promise<Buffer> {
+  let saida = bytes;
+  for (const [width, quality] of [[1280, 75], [1280, 60], [1280, 45], [1100, 45], [960, 40], [800, 35], [640, 30], [480, 25]]) {
+    saida = await sharp(bytes, { failOn: 'none' }).rotate().resize({ width, withoutEnlargement: true }).webp({ quality }).toBuffer();
+    if (saida.length <= MAX_IMAGEM) break;
+  }
+  return saida;
+}
+
+export async function guardarImagem(dominio: string, tipo: TipoImagem, bytes: Buffer): Promise<string> {
   const db = getSupabaseAdmin();
   if (!db) throw new Error('Base de dados não configurada.');
   await db.storage.createBucket(BALDE, { public: true }); // já existir não é erro que interesse
-  const { buffer, contentType } = await compressImageToMaxSize(bytes, mime, 300 * 1024);
+  const buffer = await otimizarImagem(bytes);
   const nome = `${dominio}__${tipo}`;
-  const { error } = await db.storage.from(BALDE).upload(nome, buffer, { contentType, upsert: true });
+  const { error } = await db.storage.from(BALDE).upload(nome, buffer, { contentType: 'image/webp', upsert: true });
   if (error) throw new Error(error.message);
   return db.storage.from(BALDE).getPublicUrl(nome).data.publicUrl;
 }

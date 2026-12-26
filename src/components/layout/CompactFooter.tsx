@@ -11,7 +11,7 @@ export function CompactFooter() {
       className="bg-[#141414] text-white border-t border-white/5 relative z-10 overflow-hidden"
       style={
         {
-          '--cl': 'max(24px, calc(50% - 616px))',
+          '--cl': 'max(0px, calc(50% - 636px))',
           clipPath: CLIP_PATHS.end,
         } as CSSProperties
       }
@@ -25,7 +25,7 @@ export function CompactFooter() {
             <div className="flex flex-col space-y-1">
               <Link href="/" className="inline-block">
                 <img
-                  src="/assets/Logo - Branco.png"
+                  src="/assets/Logo - Branco-web.png"
                   alt="VisualDesign Logo"
                   className="h-14 w-auto object-contain"
                 />
