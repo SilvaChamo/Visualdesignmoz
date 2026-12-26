@@ -1,0 +1,90 @@
+#!/bin/bash
+# vd-copia-conta — cópias de segurança PRÓPRIAS de cada conta (Silva, 26/12/2026). Instalar em /usr/local/sbin (root).
+#
+# Ficam em /var/backups/vhost-contas/<conta>/ (só root: o restauro corre como root, o cliente não pode mexer no ficheiro), contam para o
+# espaço do plano (usado + cópias ≤ quota) e nada apagam sozinhas. As cópias do servidor (/backup) não são tocadas: o Hestia corre aqui
+# com essa pasta montada no lugar de /backup, e com uma cópia descartável dos dados da conta (registo, rotação e exclusões à parte).
+#
+#   vd-copia-conta criar <conta>
+#   vd-copia-conta restaurar <conta> <ficheiro> <web> <dns> <mail> <db> <cron> <udir>
+#   vd-copia-conta registar <conta> <ficheiro>      (cópia carregada do computador: regista o que traz)
+set -u
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+H=/usr/local/hestia
+BASE=/var/backups/vhost-contas
+RESERVA_MB=10240
+
+cmd=${1:-}; u=${2:-}
+[[ $u =~ ^[a-z0-9][a-z0-9_.-]{0,31}$ && -f $H/data/users/$u/user.conf ]] || { echo "Conta inválida" >&2; exit 2; }
+DIR=$BASE/$u
+# a pasta da conta fica 755 como o /backup que substitui; quem a fecha é a BASE (700)
+install -d -m 700 "$BASE"; install -d -m 755 "$DIR"
+
+erro() { echo "$1" > "$DIR/ultimo-erro"; echo "$1" >&2; exit 1; }
+val() { sed -n "s/^$1='\(.*\)'\$/\1/p" $H/data/users/$u/user.conf; }
+ocupado() { find "$DIR" -maxdepth 1 -name '*.tar' -printf '%s\n' | awk '{s+=$1} END {printf "%d", (s+1048575)/1048576}'; }
+ficheiro_valido() { [[ $1 == "$u".* && ${1#"$u".} =~ ^[0-9_-]+\.tar$ && -f $DIR/$1 ]]; }
+
+registar() {
+  local f=$1 lst web dns mail db cron udir mb quando dia hora
+  lst=$(tar -tf "$DIR/$f" | sed 's|^\./||')
+  partes() { echo "$lst" | sed -n "s|^$1/\([^/]*\)/.*|\1|p" | sort -u | paste -sd, -; }
+  web=$(partes web); dns=$(partes dns); mail=$(partes mail); db=$(partes db)
+  cron=$(echo "$lst" | grep -q '^cron/' && echo 1)
+  udir=$(echo "$lst" | sed -n 's/^user_dir\/\(.*\)\.tar\.\(zst\|gz\)$/\1/p' | paste -sd, -)
+  quando=${f#"$u".}; quando=${quando%.tar}; dia=${quando%_*}; hora=${quando#*_}
+  mb=$(( ($(stat -c %s "$DIR/$f") + 1048575) / 1048576 ))
+  echo "BACKUP='$f' SIZE='$mb' WEB='$web' DNS='$dns' MAIL='$mail' DB='$db' CRON='$cron' UDIR='$udir' RUNTIME='0' TIME='${hora//-/:}' DATE='$dia'" >> "$DIR/registo.conf"
+}
+
+case $cmd in
+  criar)
+    exec 9>/run/vd-copia-conta.lock; flock 9   # uma cópia de cada vez no servidor
+    rm -f "$DIR/ultimo-erro"
+    quota=$(val DISK_QUOTA); usado=$(val U_DISK); copias=$(ocupado)
+    ultima=$(ls -1t "$DIR"/*.tar 2>/dev/null | head -n 1)
+    [ -n "$ultima" ] || ultima=$(ls -1t /backup/"$u".[0-9]*.tar 2>/dev/null | head -n 1)
+    if [ -n "$ultima" ]; then estimativa=$(( $(stat -c %s "$ultima") / 1048576 + 1 )); else estimativa=${usado:-0}; fi
+    if [ "$quota" != unlimited ] && [ $((usado + copias + estimativa)) -gt "$quota" ]; then
+      erro "Sem espaço no plano para mais uma cópia: apague uma cópia antiga (usado $usado MB, cópias $copias MB, plano $quota MB)"
+    fi
+    livre=$(df -m --output=avail "$BASE" | tail -n 1 | tr -d ' ')
+    [ $((estimativa * 2 + RESERVA_MB)) -le "$livre" ] || erro "O servidor não tem espaço livre suficiente para esta cópia"
+    antes=$(ls "$DIR" | grep '\.tar$')
+    t=$(mktemp -d /root/vd-copia.XXXXXX) || erro "Não foi possível preparar a cópia"
+    unshare -m --propagation private bash -c '
+      set -e
+      dir=$1; u=$2; t=$3; dados=/usr/local/hestia/data/users/$u
+      mount --bind "$dir" /backup
+      cp -a "$dados/." "$t/"
+      # sem rotação: quem apaga as cópias é a conta
+      sed -i "s/^BACKUPS=.*/BACKUPS=\x271000\x27/" "$t/user.conf"
+      rm -f "$t/backup.conf" "$t/backup-excludes.conf"; touch "$t/backup.conf"
+      if [ -f "$dir/exclusoes.conf" ]; then cp "$dir/exclusoes.conf" "$t/backup-excludes.conf"; fi
+      mount --bind "$t" "$dados"
+      /usr/local/hestia/bin/v-backup-user "$u"
+      cat "$dados/backup.conf" >> "$dir/registo.conf"
+    ' _ "$DIR" "$u" "$t"
+    r=$?
+    rm -rf -- "$t"
+    novo=$(ls "$DIR" | grep '\.tar$' | grep -vxF "${antes:-/}" | head -n 1)
+    { [ $r -eq 0 ] && [ -n "$novo" ]; } || erro "A cópia falhou; tente novamente ou fale com o suporte"
+    if [ "$quota" != unlimited ] && [ $((usado + $(ocupado))) -gt "$quota" ]; then
+      rm -f "$DIR/$novo"; sed -i "/BACKUP='$novo'/d" "$DIR/registo.conf"
+      erro "A cópia não cabe no espaço do plano: apague uma cópia antiga ou retire conteúdo das escolhas"
+    fi
+    ;;
+  restaurar)
+    f=${3:-}; ficheiro_valido "$f" || erro "Cópia inválida"
+    exec 9>/run/vd-copia-conta.lock; flock 9
+    rm -f "$DIR/ultimo-erro"
+    unshare -m --propagation private bash -c 'mount --bind "$1" /backup || exit 1; shift; exec /usr/local/hestia/bin/v-restore-user "$@"' \
+      _ "$DIR" "$u" "$f" "${4:-*}" "${5:-*}" "${6:-*}" "${7:-*}" "${8:-*}" "${9:-*}" || erro "O restauro falhou; fale com o suporte"
+    ;;
+  registar)
+    f=${3:-}; ficheiro_valido "$f" || erro "Cópia inválida"
+    sed -i "/BACKUP='$f'/d" "$DIR/registo.conf" 2>/dev/null
+    registar "$f"
+    ;;
+  *) echo "Uso: vd-copia-conta criar|restaurar|registar <conta> …" >&2; exit 2 ;;
+esac

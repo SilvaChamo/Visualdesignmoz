@@ -27,6 +27,12 @@ const DOM = /^(?=.{3,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
 const CONTA = /^[a-z0-9][a-z0-9_.-]{0,31}$/;
 const CRON = /^[0-9*/,-]{1,40}$/;
 const H = '/usr/local/hestia/bin';
+/** Cópias próprias de cada conta (deploy/backup/vd-copia-conta); as do servidor (/backup) só o administrador as apaga */
+const COPIAS = '/var/backups/vhost-contas';
+const COPIAR = '/usr/local/sbin/vd-copia-conta';
+const CRIAR_COPIA = '/usr/local/sbin/vd-copia-conta criar';
+const unidadeCopia = (conta: string) => `vd-copia-${conta.replace(/\./g, '_')}`;
+const nomeCopia = (conta: string, f: string) => new RegExp(`^${conta.replace(/\./g, '\\.')}\\.[0-9_-]+\\.tar$`).test(f);
 const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64');
 const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 const linha = (v: unknown) => String(v ?? '').replace(/[\r\n]/g, ' ').trim();
@@ -49,7 +55,7 @@ function lerAgendas(txt: string): Agenda[] {
   }
   return out.slice(0, 8);
 }
-const linhaAgenda = (conta: string, a: Agenda) => `${a.pausada ? '#PAUSADA ' : ''}${a.min} ${a.hora} ${a.freq === 'mensal' ? a.dia : '*'} * ${a.freq === 'semanal' ? a.dia : '*'} root ${H}/v-schedule-user-backup ${conta} >/dev/null 2>&1`;
+const linhaAgenda = (conta: string, a: Agenda) => `${a.pausada ? '#PAUSADA ' : ''}${a.min} ${a.hora} ${a.freq === 'mensal' ? a.dia : '*'} * ${a.freq === 'semanal' ? a.dia : '*'} root ${CRIAR_COPIA} ${conta} >/dev/null 2>&1`;
 /** Grava o ficheiro do cron com estas agendas (sem nenhuma, apaga o ficheiro) */
 async function escreverAgendas(conta: string, lista: Agenda[]): Promise<{ ok: boolean; error: string }> {
   const f = ficheiroAgenda(conta);
@@ -161,21 +167,29 @@ export async function GET(req: NextRequest) {
       return ok({ relatorios: (user.CRON_REPORTS || '') === 'yes', email: user.CONTACT || '', tarefas: Object.entries(jobs).map(([id, j]) => ({ id, min: j.MIN, hora: j.HOUR, dia: j.DAY, mes: j.MONTH, semana: j.WDAY, cmd: j.CMD, suspensa: j.SUSPENDED === 'yes' })) });
     }
     case 'backups': {
-      const out = await executeServerCommand(`echo @@A; cat ${ficheiroAgenda(conta)} 2>/dev/null; echo @@B; ${H}/v-list-user-backups ${conta} json; echo @@X; ${H}/v-list-user-backup-exclusions ${conta} json; echo @@Q; grep -c " ${conta} " /usr/local/hestia/data/queue/backup.pipe 2>/dev/null; grep -c "v-backup-user ${conta}\\b\\|v-restore-user ${conta}\\b" /usr/local/hestia/data/queue/*.pipe 2>/dev/null | awk -F: '{s+=$2} END{print s+0}'`, { timeoutMs: 30_000 });
+      const dir = `${COPIAS}/${conta}`;
+      const admin = r.s.role === 'admin';
+      const out = await executeServerCommand(`echo @@A; cat ${ficheiroAgenda(conta)} 2>/dev/null; echo @@C; find ${dir} -maxdepth 1 -name '*.tar' -printf '%f %s\\n' 2>/dev/null; echo @@R; cat ${dir}/registo.conf 2>/dev/null; echo @@X; cat ${dir}/exclusoes.conf 2>/dev/null; echo @@E; cat ${dir}/ultimo-erro 2>/dev/null; echo @@B; ${H}/v-list-user-backups ${conta} json; echo @@Q; systemctl is-active ${unidadeCopia(conta)} 2>/dev/null; grep -c "v-restore-user ${conta}\\b" /usr/local/hestia/data/queue/backup.pipe 2>/dev/null`, { timeoutMs: 30_000 });
       const sec = new Map<string, string>();
       let cur = '';
       for (const l of out.split('\n')) if (l.startsWith('@@')) sec.set((cur = l.slice(2)), '');
       else if (cur) sec.set(cur, sec.get(cur) + l + '\n');
-      const b = json<Record<string, Record<string, string>>>(sec.get('B'), {});
-      const x = json<Record<string, Record<string, string>>>(sec.get('X'), {});
-      const excl = Object.fromEntries(['WEB', 'DNS', 'MAIL', 'DB', 'CRON', 'USER'].map((k) => [k, Object.keys(x[k] || {}).join(',')]));
+      const campos = (l: string) => Object.fromEntries([...l.matchAll(/([A-Z]+)='([^']*)'/g)].map((m) => [m[1], m[2]]));
+      const registo = new Map((sec.get('R') || '').split('\n').map(campos).map((c) => [c.BACKUP, c]));
+      const copia = (f: string, c: Record<string, string>, origem: 'conta' | 'servidor', mb: number) => ({ f, origem, tamanhoMb: mb, data: c.DATE ? c.DATE + ' ' + (c.TIME || '') : f.slice(conta.length + 1, -4).replace(/_(\d\d)-(\d\d)-\d\d$/, ' $1:$2'), web: c.WEB || '', dns: c.DNS || '', mail: c.MAIL || '', db: c.DB || '', cron: c.CRON || '', udir: c.UDIR || '', duracao: Number(c.RUNTIME) || 0 });
+      const proprias = (sec.get('C') || '').split('\n').map((l) => l.split(' ')).filter(([f]) => nomeCopia(conta, f || '')).map(([f, bytes]) => copia(f, registo.get(f) || {}, 'conta', Math.ceil(Number(bytes) / 1048576)));
+      const doServidor = Object.entries(json<Record<string, Record<string, string>>>(sec.get('B'), {})).map(([f, c]) => copia(f, c, 'servidor', Number(c.SIZE) || 0));
+      const x = Object.fromEntries([...(sec.get('X') || '').matchAll(/^([A-Z]+)='([^']*)'/gm)].map((m) => [m[1], m[2]]));
+      const excl = Object.fromEntries(['WEB', 'DNS', 'MAIL', 'DB', 'CRON', 'USER'].map((k) => [k, x[k] || '']));
+      const fila = (sec.get('Q') || '').trim().split('\n');
       return ok({
         agendas: lerAgendas(sec.get('A') || ''),
-        limite: Number(srv.packages[user.PACKAGE || '']?.BACKUPS) || 0,
-        naFila: Number((sec.get('Q') || '').trim().split('\n').pop()) > 0,
-        podeCarregar: r.s.role === 'admin',
+        naFila: ['active', 'activating'].includes(fila[0]) || Number(fila[fila.length - 1]) > 0,
+        podeCarregar: admin,
+        erroCopia: (sec.get('E') || '').trim(),
+        espaco: { usado: Number(user.U_DISK) || 0, copias: proprias.reduce((t, c) => t + c.tamanhoMb, 0), quota: Number(user.DISK_QUOTA) || 0 },
         exclusoes: excl,
-        copias: Object.entries(b).map(([f, c]) => ({ f, tamanhoMb: Number(c.SIZE) || 0, data: (c.DATE || '') + ' ' + (c.TIME || ''), web: c.WEB || '', dns: c.DNS || '', mail: c.MAIL || '', db: c.DB || '', cron: c.CRON || '', udir: c.UDIR || '', duracao: Number(c.RUNTIME) || 0 })),
+        copias: [...proprias, ...doServidor].sort((a, b) => b.f.localeCompare(a.f)),
         sites: Object.keys(srv.web[conta] || {}),
         emails: Object.keys(srv.mail[conta] || {}),
         dns: Object.keys(srv.dns[conta] || {}),
@@ -184,10 +198,13 @@ export async function GET(req: NextRequest) {
     }
     case 'descarregar': {
       const f = sp.get('f') || '';
-      if (!new RegExp(`^${conta.replace(/\./g, '\\.')}\\.[0-9_-]+\\.tar$`).test(f)) return NextResponse.json({ erro: 'Cópia inválida.' }, { status: 400 });
-      const lst = json<Record<string, unknown>>(await executeServerCommand(`${H}/v-list-user-backups ${conta} json`, { timeoutMs: 20_000 }), {});
-      if (!lst[f]) return NextResponse.json({ erro: 'Cópia inexistente.' }, { status: 404 });
-      const fluxo = streamServerFile('/backup/' + f);
+      if (!nomeCopia(conta, f)) return NextResponse.json({ erro: 'Cópia inválida.' }, { status: 400 });
+      const doServidor = sp.get('origem') === 'servidor';
+      // do servidor, só o que ele regista nesta conta (um ficheiro antigo com o mesmo nome de conta não se entrega)
+      if (doServidor && !json<Record<string, unknown>>(await executeServerCommand(`${H}/v-list-user-backups ${conta} json`, { timeoutMs: 20_000 }), {})[f]) return NextResponse.json({ erro: 'Cópia inexistente.' }, { status: 404 });
+      const caminho = doServidor ? '/backup/' + f : `${COPIAS}/${conta}/${f}`;
+      if (!(await executeServerCommand(`test -f ${q(caminho)} && echo SIM`, { timeoutMs: 20_000 })).includes('SIM')) return NextResponse.json({ erro: 'Cópia inexistente.' }, { status: 404 });
+      const fluxo = streamServerFile(caminho);
       return new NextResponse(Readable.toWeb(fluxo) as ReadableStream, { headers: { 'Content-Type': 'application/x-tar', 'Content-Disposition': `attachment; filename="${f}"`, 'Cache-Control': 'no-store' } });
     }
     case 'chaves': {
@@ -389,8 +406,8 @@ type Corpo = { acao: string; conta: string; dominio?: string; [k: string]: unkno
 
 /** Carregar uma cópia de segurança do computador (Silva, 23/10/2026): o ficheiro .tar vai aos bocados de 16 MB, sem formulário, como o envio
  *  do gestor de ficheiros. Os bocados juntam-se numa pasta só do root; no último, o ficheiro é conferido (tar válido, sem caminhos absolutos
- *  nem "..", com a pasta pam/ que o Hestia põe em todas as cópias) e passa para /backup com o nome <conta>.<data>.tar, onde o Hestia o lista e
- *  restaura como as outras. Só o administrador: o restauro corre como root e não se deve entregar a um ficheiro de um cliente. */
+ *  nem "..", com a pasta pam/ que o Hestia põe em todas as cópias) e passa para as cópias da conta com o nome <conta>.<data>.tar,
+ *  onde se restaura como as outras. Só o administrador: o restauro corre como root e não se deve entregar a um ficheiro de um cliente. */
 async function carregarCopia(req: NextRequest, r: { s: Sessao }, envio: string): Promise<NextResponse> {
   if (r.s.role !== 'admin') return NextResponse.json({ erro: 'Só o administrador pode carregar cópias de segurança.' }, { status: 403 });
   const conta = req.headers.get('x-vh-conta') || '';
@@ -406,7 +423,7 @@ async function carregarCopia(req: NextRequest, r: { s: Sessao }, envio: string):
   const tam = async () => Number((await executeServerCommand(`stat -c %s ${junto} 2>/dev/null || echo 0`, { timeoutMs: 20_000 })).trim()) || 0;
   if (inicio === 0) {
     // espaço para a cópia e para o restauro, que a desfaz ao lado dela
-    const livre = Number((await executeServerCommand(`install -d -m 700 ${dir} && rm -f ${junto} && find ${dir} -maxdepth 1 -type f -mmin +240 -delete; df -B1 --output=avail /backup | tail -n 1`, { timeoutMs: 20_000 })).trim().split('\n').pop()) || 0;
+    const livre = Number((await executeServerCommand(`install -d -m 700 ${dir} && rm -f ${junto} && find ${dir} -maxdepth 1 -type f -mmin +240 -delete; df -B1 --output=avail /var | tail -n 1`, { timeoutMs: 20_000 })).trim().split('\n').pop()) || 0;
     if (livre < total + 1024 ** 3) return NextResponse.json({ erro: 'Não há espaço livre no servidor para esta cópia.' }, { status: 400 });
   } else if ((await tam()) !== inicio) return NextResponse.json({ erro: 'O envio perdeu-se a meio; volte a tentar.' }, { status: 409 });
   try {
@@ -438,19 +455,15 @@ async function carregarCopia(req: NextRequest, r: { s: Sessao }, envio: string):
   if (teste !== 'OK') return falha('Este ficheiro não parece uma cópia de segurança do painel (falta a parte "pam").');
   // nome <conta>.<data>.tar (a data do nome original, ou a de agora), com o mesmo dono e permissões das outras cópias da conta
   const sufixo = dataNome || '$(date +%F_%H-%M-%S)';
+  const dir2 = `${COPIAS}/${conta}`;
   const out = await executeServerCommand(
-    `n=${conta}.${sufixo}.tar; if [ -e "/backup/$n" ]; then echo EXISTE; else ref=$(ls /backup/${conta}.*.tar 2>/dev/null | head -n 1); mv -f ${junto} "/backup/$n" && if [ -n "$ref" ]; then chown --reference="$ref" "/backup/$n"; chmod --reference="$ref" "/backup/$n"; else chmod 640 "/backup/$n"; fi && echo "OK:$n"; fi`,
+    `install -d -m 700 ${COPIAS} ${q(dir2)} && n=${conta}.${sufixo}.tar; if [ -e ${q(dir2)}/"$n" ]; then echo EXISTE; else mv -f ${junto} ${q(dir2)}/"$n" && chmod 640 ${q(dir2)}/"$n" && ${COPIAR} registar ${q(conta)} "$n" >/dev/null && echo "OK:$n"; fi`,
     { timeoutMs: 600_000 },
   );
   const fim = out.trim().split('\n').pop() || '';
   if (fim === 'EXISTE') return falha('Esta cópia já está na lista (a mesma data e hora).');
   const nome = fim.replace(/^OK:/, '');
-  if (!fim.startsWith('OK:') || !new RegExp(`^${conta.replace(/\./g, '\\.')}\\.[0-9_-]+\\.tar$`).test(nome)) return falha('Não foi possível guardar a cópia no servidor.', 500);
-  const lst = json<Record<string, unknown>>(await executeServerCommand(`${H}/v-list-user-backups ${conta} json`, { timeoutMs: 20_000 }), {});
-  if (!lst[nome]) {
-    await executeServerCommand(`rm -f ${q('/backup/' + nome)}`, { timeoutMs: 20_000 });
-    return NextResponse.json({ erro: 'O servidor não reconheceu esta cópia; foi apagada.' }, { status: 400 });
-  }
+  if (!fim.startsWith('OK:') || !nomeCopia(conta, nome)) return falha('Não foi possível guardar a cópia no servidor.', 500);
   return NextResponse.json({ ok: true, f: nome });
 }
 
@@ -571,7 +584,10 @@ export async function POST(req: NextRequest) {
 
     // ---------- Cópias de segurança ----------
     case 'backup-criar':
-      return resposta(await call('v-schedule-user-backup', [conta]));
+      {
+      const out = await executeServerCommand(`systemd-run --collect --unit=${unidadeCopia(conta)} ${COPIAR} criar ${q(conta)} 2>&1; echo "@@$?"`, { timeoutMs: 30_000 });
+      return resposta({ ok: /@@0\s*$/.test(out), error: 'Já há uma cópia desta conta a correr.' });
+    }
     case 'backup-agendar': {
       // Cópias agendadas da conta (Silva, 21/10/2026): um ficheiro em /etc/cron.d, com uma linha por agendamento e só números validados, que
       // pede ao Hestia a cópia da conta. Com `id` troca esse agendamento; sem `id` junta mais um.
@@ -605,12 +621,19 @@ export async function POST(req: NextRequest) {
     }
     case 'backup-apagar': {
       const f = linha(c.f);
-      if (!new RegExp(`^${conta.replace(/\./g, '\\.')}\\.[0-9_-]+\\.tar$`).test(f)) return recusa('Cópia inválida.');
-      return resposta(await call('v-delete-user-backup', [conta, f]));
+      if (!nomeCopia(conta, f)) return recusa('Cópia inválida.');
+      if (c.origem === 'servidor') {
+        if (r.s.role !== 'admin') return recusa('Só o administrador apaga cópias do servidor.');
+        return resposta(await call('v-delete-user-backup', [conta, f]));
+      }
+      const dir = `${COPIAS}/${conta}`;
+      const out = await executeServerCommand(`rm -f ${q(`${dir}/${f}`)} && sed -i ${q(`/BACKUP='${f}'/d`)} ${q(dir + '/registo.conf')} 2>/dev/null; test ! -e ${q(`${dir}/${f}`)}; echo "@@$?"`, { timeoutMs: 20_000 });
+      return resposta({ ok: /@@0\s*$/.test(out), error: 'Não foi possível apagar a cópia.' });
     }
     case 'backup-restaurar': {
       const f = linha(c.f);
-      if (!new RegExp(`^${conta.replace(/\./g, '\\.')}\\.[0-9_-]+\\.tar$`).test(f)) return recusa('Cópia inválida.');
+      if (!nomeCopia(conta, f)) return recusa('Cópia inválida.');
+      const doServidor = c.origem === 'servidor';
       // cada parte: "*" (tudo), lista separada por vírgulas, ou "no" (não restaurar)
       const parte = (v: unknown) => {
         const s = linha(v);
@@ -618,7 +641,9 @@ export async function POST(req: NextRequest) {
       };
       const ps = ['web', 'dns', 'mail', 'db', 'cron', 'udir'].map((k) => parte(c[k] ?? '*'));
       if (ps.some((x) => x === null)) return recusa('Seleção inválida.');
-      return resposta(await call('v-schedule-user-restore', [conta, f, ...(ps as string[])]));
+      if (doServidor) return resposta(await call('v-schedule-user-restore', [conta, f, ...(ps as string[])]));
+      const out = await executeServerCommand(`systemd-run --collect --unit=${unidadeCopia(conta)} ${COPIAR} restaurar ${[conta, f, ...(ps as string[])].map(q).join(' ')} 2>&1; echo "@@$?"`, { timeoutMs: 30_000 });
+      return resposta({ ok: /@@0\s*$/.test(out), error: 'Já há uma cópia ou um restauro desta conta a correr.' });
     }
     case 'backup-exclusoes': {
       const ok = (s: string) => s === '' || s === '*' || /^[a-z0-9_.,:*/-]{1,2000}$/i.test(s);
@@ -626,7 +651,8 @@ export async function POST(req: NextRequest) {
       if (Object.values(x).some((v) => !ok(v) || v.includes('..'))) return recusa('Exclusões inválidas.');
       if (x.CRON && x.CRON !== '*') return recusa('As tarefas cron só se excluem todas (*).');
       const txt = Object.entries(x).map(([k, v]) => `${k}='${v}'`).join('\n') + '\n';
-      const out = await executeServerCommand(`f=$(mktemp) && echo ${b64(txt)} | base64 -d > $f && ${H}/v-update-user-backup-exclusions ${conta} $f; echo "@@$?"; rm -f $f`, { timeoutMs: 30_000 });
+      const dir = `${COPIAS}/${conta}`;
+      const out = await executeServerCommand(`install -d -m 700 ${COPIAS} ${q(dir)} && echo ${b64(txt)} | base64 -d > ${q(dir + '/exclusoes.conf')}; echo "@@$?"`, { timeoutMs: 30_000 });
       return resposta({ ok: /@@0\s*$/.test(out), error: out.replace(/@@\d+\s*$/, '').trim() });
     }
 

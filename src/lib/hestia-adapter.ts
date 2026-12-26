@@ -264,9 +264,16 @@ export async function deleteAccount(username: string): Promise<{ ok: boolean; er
   // Sem resposta a tempo: o pedido pode ter corrido na mesma. Se a conta já não existe no servidor, está apagada.
   if (!result.ok && result.exitCode === -1) {
     const ainda = await hestiaCall('v-list-user', [username, 'json']);
-    if (!ainda.ok) return { ok: true };
+    if (!ainda.ok) { await apagarCopiasDaConta(username); return { ok: true }; }
   }
+  if (result.ok) await apagarCopiasDaConta(username);
   return { ok: result.ok, error: result.error };
+}
+
+/** Uma conta nova com o mesmo nome não pode herdar as cópias da anterior (o que se apagou fica na Lixeira) */
+async function apagarCopiasDaConta(username: string) {
+  if (!/^[a-z0-9][a-z0-9_.-]{0,31}$/.test(username)) return;
+  await executeServerCommand(`rm -rf -- '/var/backups/vhost-contas/${username}'`).catch(() => '');
 }
 
 /** Atribui um pacote JÁ EXISTENTE no Hestia a uma conta. Criar/editar os
