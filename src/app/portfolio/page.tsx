@@ -1,99 +1,320 @@
 'use client'
 
-import { useI18n } from '@/lib/i18n'
+import { useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
+import { ArrowRight, Check, CircleHelp, Globe, Layers, Minus, Plus, Settings } from 'lucide-react'
 import { NotchSection } from '@/components/home/NotchSection'
+import { ContactFormComponent } from '@/components/forms/ContactForm'
+
+type Site = { dominio: string; nome: string; categoria: string; descricao: string; url: string; destaque?: boolean }
+
+const SITES_INICIAIS: Site[] = [
+  { dominio: 'ammoplay.visualdesignmoz.com', nome: 'Ammoplay', categoria: '', descricao: '', url: '' },
+  { dominio: 'esj.visualdesignmoz.com', nome: 'ESJ', categoria: '', descricao: '', url: '' },
+  { dominio: 'gabinfo.visualdesignmoz.com', nome: 'Gabinfo', categoria: '', descricao: '', url: '' },
+  { dominio: 'revistaterra.visualdesignmoz.com', nome: 'Revista Terra', categoria: '', descricao: '', url: '' },
+]
+
+const COM_CAPTURAS = ['ammoplay.visualdesignmoz.com', 'esj.visualdesignmoz.com', 'gabinfo.visualdesignmoz.com', 'revistaterra.visualdesignmoz.com']
+
+const FAQ = [
+  { q: 'Quanto tempo demora a construir um site?', a: 'Depende do tamanho do projecto. Depois de analisarmos a sua necessidade, apresentamos um prazo por escrito.' },
+  { q: 'Usam modelos prontos ou desenho à medida?', a: 'Desenhamos cada site a partir da identidade da sua marca e dos objectivos do seu negócio.' },
+  { q: 'Em que plataformas constroem?', a: 'Construímos sistemas à medida, com painel de gestão, subdomínios e e-mail. Recomendamos a solução mais adequada depois da análise.' },
+  { q: 'O meu site vai ser optimizado para os motores de busca?', a: 'Sim. Os sites são construídos com boas práticas de SEO: código limpo, imagens optimizadas, carregamento rápido e títulos bem organizados.' },
+  { q: 'Escrevem o texto do site?', a: 'Podemos ajudar a organizar e escrever os textos, ou trabalhar com os textos que nos enviar.' },
+  { q: 'Oferecem alojamento e manutenção?', a: 'Sim. Tratamos do alojamento, do domínio, do e-mail e da manutenção do site.' },
+  { q: 'Quantas revisões estão incluídas?', a: 'Fazemos rondas de revisão em cada etapa, até o cliente ficar satisfeito. O número exacto fica na proposta.' },
+  { q: 'Podem redesenhar o meu site actual?', a: 'Sim. Analisamos o site actual e construímos uma versão nova, mantendo o que já funciona.' },
+  { q: 'O que acontece depois do lançamento?', a: 'Não desaparecemos depois da entrega: a equipa continua com o suporte e a manutenção.' },
+  { q: 'Como começo?', a: 'Fale connosco. Analisamos a necessidade e apresentamos uma proposta com prazo e investimento.' },
+]
+
+const PASSOS = ['Análise da sua necessidade', 'Proposta com prazo e investimento', 'Painel para gerir o site', 'Subdomínios no mesmo projecto', 'Suporte depois da entrega']
+
+const TODOS = 'Todos'
+
+const TITULO_SECCAO = 'text-2xl font-extrabold sm:text-3xl md:text-4xl'
+
+function Eixo({ children, centrado = true }: { children: React.ReactNode; centrado?: boolean }) {
+  return (
+    <p className={`flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-red-600 sm:text-sm dark:text-red-500 ${centrado ? 'justify-center' : ''}`}>
+      <span className="h-px w-8 bg-red-600 dark:bg-red-500" />
+      {children}
+      {centrado && <span className="h-px w-8 bg-red-600 dark:bg-red-500" />}
+    </p>
+  )
+}
 
 export default function PortfolioPage() {
-  const { t } = useI18n()
+  const [sites, setSites] = useState<Site[]>(SITES_INICIAIS)
+  const [filtro, setFiltro] = useState(TODOS)
+  const [faqAberta, setFaqAberta] = useState<number | null>(null)
 
-  const projects = [
-    {
-      title: "E-commerce Doce Momento",
-      category: "Web Design / E-commerce",
-      desc: "Desenvolvimento de uma loja online completa para venda de doces e salgados, com integração de pagamentos M-Pesa.",
-      image: "/assets/Doce-Xl1w27CrpQiIGFCVayQWAQ.jpg",
-      tags: ["Next.js", "Tailwind CSS", "M-Pesa"]
-    },
-    {
-      title: "Identidade Visual MLT Mark",
-      category: "Design Gráfico / Branding",
-      desc: "Criação de logotipo, manual de marca e materiais estacionários para uma empresa de consultoria.",
-      image: "/assets/mltmark-yz7SQt6lzOCz3rdLcBegBg.jpg",
-      tags: ["Branding", "Illustrator", "Corporate"]
-    },
-    {
-      title: "Portal Corporativo VisualDesign",
-      category: "Web Design / UI/UX",
-      desc: "Redesign completo do portal institucional da nossa agência, focado em conversão e experiência do utilizador.",
-      image: "/assets/Portfolio-FqaDr0sCVpVxSNTK9HoooA.jpg",
-      tags: ["UI/UX", "Web Design", "SEO"]
+  useEffect(() => {
+    let ativo = true
+    fetch('/api/public/portfolio')
+      .then((r) => r.json())
+      .then((j: { sites?: Site[] }) => {
+        if (ativo && j.sites && j.sites.length > 0) setSites(j.sites)
+      })
+      .catch(() => {})
+    return () => {
+      ativo = false
     }
-  ]
+  }, [])
+
+  const categorias = useMemo(() => [TODOS, ...Array.from(new Set(sites.map((s) => s.categoria).filter(Boolean)))], [sites])
+  const visiveis = filtro === TODOS ? sites : sites.filter((s) => s.categoria === filtro)
+  const destaqueSite = sites.find((s) => s.destaque && COM_CAPTURAS.includes(s.dominio)) || sites.find((s) => COM_CAPTURAS.includes(s.dominio)) || sites[0]
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      {/* Hero Section Standardized */}
-      <NotchSection shape="start" bg="bg-[#404040]" first>
-        <div 
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-20"
-          style={{ backgroundImage: "url('/assets/BG.jpg')" }}
-        />
-        <div className="absolute inset-0 bg-black/50" />
-        <div className="container mx-auto max-w-7xl px-6 pt-[150px] pb-[80px] flex items-center justify-center min-h-[300px] relative z-10">
-          <div className="text-center">
-            <div className="text-xs sm:text-sm text-zinc-400 font-bold uppercase tracking-widest mb-2">
-              Início / Portefólio
+    <div className="min-h-screen bg-white text-zinc-900 dark:bg-[#09090b] dark:text-zinc-100">
+      <style>{`
+        @keyframes vd-flutuar { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-15px); } }
+        @keyframes vd-varrer { 0% { top: 0%; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+        @keyframes vd-pulsar { 0%, 100% { opacity: 0.4; transform: scale(1); } 50% { opacity: 0.9; transform: scale(1.15); } }
+        @keyframes vd-entrar { 0% { opacity: 0; transform: translateY(40px); } 100% { opacity: 1; transform: translateY(0px); } }
+        @media (prefers-reduced-motion: reduce) { .vd-anim { animation: none !important; } }
+      `}</style>
+
+      <NotchSection shape="start" first bg="bg-zinc-50 dark:bg-[#09090b]" className="relative overflow-hidden px-6 pb-24 pt-[140px] md:pb-32 md:pt-[170px]">
+        <div className="pointer-events-none absolute inset-0 opacity-[0.07] dark:opacity-[0.14]">
+          <Image src={`/assets/portfolio/${destaqueSite.dominio}-computador.jpg`} alt="" fill sizes="100vw" className="object-cover object-top blur-[2px]" />
+        </div>
+        <div className="relative mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-2">
+          <div>
+            <span className="inline-flex items-center rounded-full border border-red-600/30 bg-red-600/5 px-4 py-1.5 text-xs font-semibold text-red-600 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">
+              Agência de web design e sistemas em Moçambique
+            </span>
+            <div className="mt-6">
+              <Eixo centrado={false}>Os nossos sites são sistemas</Eixo>
             </div>
-            <h1 className="text-3xl font-bold text-white mb-2">{t('portfolio.title')}</h1>
-            <p className="text-base text-white font-normal max-w-2xl mx-auto">
-              {t('portfolio.subtitle')}
+            <h1 className="mt-4 text-[clamp(1.75rem,3.2vw+1rem,2.75rem)] font-bold leading-[1.15]">
+              Sites que trabalham como <span className="text-red-600 dark:text-red-500">sistemas completos</span>
+            </h1>
+            <p className="mt-5 max-w-xl text-base leading-[1.5] text-zinc-600 dark:text-zinc-400">
+              Cada site que criamos tem painel de gestão, subdomínios, e-mail e dados organizados. Veja os projectos que já estão no ar e as vantagens de trabalhar com um sistema.
             </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a href="#projectos" className="inline-flex h-8 items-center gap-2 rounded bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700">
+                Ver os projectos <ArrowRight size={14} />
+              </a>
+              <Link href="/contacto" className="inline-flex h-8 items-center rounded border border-zinc-300 px-4 text-sm font-semibold text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900">
+                Falar connosco
+              </Link>
+            </div>
+          </div>
+
+          <div className="relative mx-auto w-full max-w-[640px] lg:mx-0">
+            <div className="[transform:perspective(1400px)_rotateY(-6deg)_rotateX(2deg)] transition-transform duration-500 md:hover:[transform:none]">
+              <div className="vd-anim relative" style={{ animation: 'vd-entrar 0.8s ease-out both, vd-flutuar 6s ease-in-out 0.8s infinite' }}>
+                <div className="relative overflow-hidden rounded border border-red-600/25 bg-white shadow-2xl shadow-zinc-900/15 dark:border-red-500/25 dark:bg-zinc-900 dark:shadow-black/50">
+                  <span className="absolute inset-x-0 top-0 z-10 h-[3px] bg-red-600" />
+                  <div className="flex items-center gap-1.5 border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-800">
+                    <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                    <span className="ml-3 text-xs text-zinc-500 dark:text-zinc-400">{destaqueSite.dominio}</span>
+                  </div>
+                  <div className="relative w-full" style={{ aspectRatio: '1280 / 800' }}>
+                    <Image src={`/assets/portfolio/${destaqueSite.dominio}-computador.jpg`} alt={`Página inicial de ${destaqueSite.nome} em computador`} fill sizes="(min-width: 1024px) 600px, 100vw" className="object-contain" />
+                    <span className="absolute inset-x-0 top-0 z-10 h-0.5 bg-gradient-to-r from-transparent via-red-600 to-transparent shadow-[0_0_12px_rgba(220,38,38,0.8)]" style={{ animation: 'vd-varrer 4s linear infinite' }} />
+                    <span className="absolute left-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-white/90 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-600 backdrop-blur dark:bg-zinc-900/90">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.9)]" style={{ animation: 'vd-pulsar 1.8s ease-in-out infinite' }} />
+                      No ar
+                    </span>
+                  </div>
+                </div>
+
+                <div className="relative ml-auto mt-4 w-[38%] md:absolute md:-bottom-6 md:-right-6 md:mt-0 md:w-[26%]">
+                  <div className="overflow-hidden rounded border-[6px] border-zinc-800 bg-zinc-800 shadow-2xl" style={{ aspectRatio: '390 / 844' }}>
+                    <div className="relative h-full w-full bg-white">
+                      <Image src={`/assets/portfolio/${destaqueSite.dominio}-telemovel.jpg`} alt={`Página inicial de ${destaqueSite.nome} em telemóvel`} fill sizes="(min-width: 768px) 170px, 38vw" className="object-contain" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="absolute -right-4 top-16 hidden items-center gap-2.5 rounded border border-red-600/30 bg-white/95 px-4 py-2.5 shadow-xl backdrop-blur md:flex dark:bg-zinc-900/95" style={{ animation: 'vd-flutuar 4s ease-in-out infinite' }}>
+                  <span className="flex h-7 w-7 items-center justify-center rounded bg-red-600/10">
+                    <Settings size={14} className="text-red-600" />
+                  </span>
+                  <span className="flex flex-col">
+                    <strong className="text-sm font-bold">Painel próprio</strong>
+                    <span className="text-xs text-zinc-500 dark:text-zinc-400">Gestão do site</span>
+                  </span>
+                </div>
+                <div className="absolute -left-6 bottom-20 hidden items-center gap-2.5 rounded border border-red-600/30 bg-white/95 px-4 py-2.5 shadow-xl backdrop-blur md:flex dark:bg-zinc-900/95" style={{ animation: 'vd-flutuar 4s ease-in-out 1.5s infinite' }}>
+                  <span className="flex h-7 w-7 items-center justify-center rounded bg-red-600/10">
+                    <Layers size={14} className="text-red-600" />
+                  </span>
+                  <span className="flex flex-col">
+                    <strong className="text-sm font-bold">Subdomínios</strong>
+                    <span className="text-xs text-zinc-500 dark:text-zinc-400">No mesmo projecto</span>
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </NotchSection>
 
-      {/* Projects Content */}
-      <div className="py-16">
-        <div className="container mx-auto max-w-7xl px-6">
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {projects.map((project, index) => (
-              <div key={index} className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
-                <div>
-                  <div className="relative h-56 w-full bg-slate-200">
-                    <Image
-                      src={project.image}
-                      alt={project.title}
-                      fill
-                      className="object-cover"
-                    />
+      <NotchSection shape="mid-alt" bg="bg-white dark:bg-[#141414]" className="px-6 py-16 sm:py-24">
+        <div id="projectos" className="mx-auto max-w-7xl">
+          <div className="text-center">
+            <Eixo>Os nossos projectos</Eixo>
+            <h2 className={`mt-4 leading-tight ${TITULO_SECCAO}`}>
+              Sites que <span className="text-red-600 dark:text-red-500">criámos</span>
+            </h2>
+            <p className="mx-auto mt-4 max-w-2xl text-base leading-[1.5] text-zinc-600 dark:text-zinc-400">
+              Sites em produção, incluindo os subdomínios, todos construídos e geridos pela VisualDesign como sistemas.
+            </p>
+          </div>
+
+          {categorias.length > 1 && (
+            <div className="mt-10 flex flex-wrap justify-center gap-2">
+              {categorias.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setFiltro(c)}
+                  className={`inline-flex h-8 items-center rounded-full border px-4 text-sm font-semibold transition-colors ${
+                    filtro === c
+                      ? 'border-red-600 bg-red-600 text-white'
+                      : 'border-zinc-300 bg-white text-zinc-700 hover:border-red-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300'
+                  }`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {visiveis.map((s) => {
+              const comCapturas = COM_CAPTURAS.includes(s.dominio)
+              const endereco = s.url || `https://${s.dominio}`
+              return (
+                <article key={s.dominio} className="flex flex-col overflow-hidden rounded bg-white shadow-sm transition-shadow hover:shadow-md dark:bg-zinc-950">
+                  <div className="bg-zinc-100 px-4 pt-4 dark:bg-zinc-900">
+                    {comCapturas ? (
+                      <div className="flex items-end gap-3">
+                        <div className="relative min-w-0 flex-1 overflow-hidden rounded-t border border-b-0 border-zinc-200 bg-white dark:border-zinc-800" style={{ aspectRatio: '1280 / 800' }}>
+                          <Image src={`/assets/portfolio/${s.dominio}-computador.jpg`} alt={`Página inicial de ${s.nome} em computador`} fill sizes="(min-width: 1024px) 360px, 60vw" className="object-contain" />
+                        </div>
+                        <div className="relative w-[26%] overflow-hidden rounded-t border-x-4 border-t-4 border-zinc-800 bg-white" style={{ aspectRatio: '390 / 844' }}>
+                          <Image src={`/assets/portfolio/${s.dominio}-telemovel.jpg`} alt={`Página inicial de ${s.nome} em telemóvel`} fill sizes="96px" className="object-contain" />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex h-44 items-center justify-center text-zinc-400 dark:text-zinc-600">
+                        <Globe size={40} />
+                      </div>
+                    )}
                   </div>
-                  <div className="p-6">
-                    <span className="text-red-600 text-xs font-bold uppercase tracking-wider">{project.category}</span>
-                    <h3 className="text-xl font-bold text-slate-900 mt-1 mb-2">{project.title}</h3>
-                    <p className="text-slate-600 text-sm mb-4 leading-relaxed">
-                      {project.desc}
-                    </p>
-                    <div className="flex flex-wrap gap-2 mb-4">
-                      {project.tags.map((tag, idx) => (
-                        <span key={idx} className="px-3 py-1 bg-slate-100 text-slate-600 rounded-full text-xs font-medium">
-                          {tag}
-                        </span>
-                      ))}
+                  <div className="flex flex-1 flex-col gap-2 p-5">
+                    {s.categoria && <span className="text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-500">{s.categoria}</span>}
+                    <h3 className="text-lg font-extrabold">{s.nome}</h3>
+                    {s.descricao && <p className="text-sm leading-[1.5] text-zinc-600 dark:text-zinc-400">{s.descricao}</p>}
+                    <p className="text-xs leading-[1.5] text-zinc-500 dark:text-zinc-500">{s.dominio}</p>
+                    <a href={endereco} target="_blank" rel="noopener noreferrer" className="mt-auto inline-flex h-8 w-fit items-center gap-2 rounded bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700">
+                      Ver projecto <ArrowRight size={13} />
+                    </a>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+
+          <div className="relative mt-16 overflow-hidden rounded border border-zinc-200 bg-white p-8 text-center shadow-sm md:p-12 dark:border-zinc-800 dark:bg-zinc-950">
+            <span className="absolute inset-x-0 top-0 h-[3px] bg-red-600" />
+            <h2 className={`leading-tight ${TITULO_SECCAO}`}>
+              Quer resultados <span className="text-red-600 dark:text-red-500">como estes?</span>
+            </h2>
+            <p className="mx-auto mt-4 max-w-2xl text-base leading-[1.5] text-zinc-600 dark:text-zinc-400">
+              Conte-nos o que precisa. Construímos o seu site como sistema, com painel de gestão e subdomínios no mesmo projecto.
+            </p>
+            <Link href="/contacto" className="mt-8 inline-flex h-8 items-center gap-2 rounded bg-red-600 px-4 text-sm font-bold text-white hover:bg-red-700">
+              Falar connosco <ArrowRight size={14} />
+            </Link>
+          </div>
+        </div>
+      </NotchSection>
+
+      <NotchSection shape="mid-alt" bg="bg-white dark:bg-[#141414]" className="px-6 py-16 sm:py-24">
+        <div className="mx-auto max-w-3xl">
+          <div className="text-center">
+            <Eixo>Perguntas frequentes</Eixo>
+            <h2 className={`mt-4 leading-tight ${TITULO_SECCAO}`}>
+              Sobre os nossos <span className="text-red-600 dark:text-red-500">sistemas</span>
+            </h2>
+          </div>
+          <div className="mt-10 space-y-3">
+            {FAQ.map((item, i) => {
+              const aberta = faqAberta === i
+              return (
+                <div key={item.q}>
+                  <button
+                    type="button"
+                    aria-expanded={aberta}
+                    onClick={() => setFaqAberta(aberta ? null : i)}
+                    className="flex w-full items-stretch overflow-hidden rounded bg-white text-left shadow-sm dark:bg-black/40"
+                  >
+                    <span className="flex w-20 shrink-0 items-center justify-center bg-red-600">
+                      <CircleHelp className="h-6 w-6 text-white" />
+                    </span>
+                    <span className="flex flex-1 items-center justify-between gap-3 px-4 py-4">
+                      <span className="text-base font-bold text-black dark:text-white">{item.q}</span>
+                      <span className="shrink-0 text-red-600 dark:text-red-500">{aberta ? <Minus size={18} /> : <Plus size={18} />}</span>
+                    </span>
+                  </button>
+                  <div className={`grid transition-all duration-300 ease-in-out ${aberta ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+                    <div className="overflow-hidden">
+                      <p className="rounded-b bg-white px-5 pb-4 pt-1 text-sm leading-[1.5] text-zinc-600 dark:bg-black/40 dark:text-zinc-400">{item.a}</p>
                     </div>
                   </div>
                 </div>
-                
-                <div className="p-6 pt-0">
-                  <button className="w-fit bg-slate-900 text-white px-5 py-2.5 rounded-lg text-sm font-medium hover:bg-red-600 transition-colors self-start">
-                    Ver Projecto
-                  </button>
-                </div>
-              </div>
-            ))}
+              )
+            })}
+          </div>
+          <div className="mt-12 rounded bg-red-600 p-8 text-center text-white shadow-xl shadow-red-600/20">
+            <h3 className="text-lg font-extrabold">Ainda tem dúvidas?</h3>
+            <p className="mb-6 mt-2 text-base leading-[1.5] opacity-90">A nossa equipa está pronta para ajudar.</p>
+            <Link href="/contacto" className="inline-flex h-8 items-center rounded bg-white px-4 text-sm font-bold text-red-600 hover:bg-slate-50">
+              Falar connosco
+            </Link>
           </div>
         </div>
-      </div>
+      </NotchSection>
+
+      <NotchSection shape="end" bg="bg-zinc-50 dark:bg-[#09090b]" className="px-6 pb-20 pt-16 sm:pt-24">
+        <div className="mx-auto grid max-w-7xl items-start gap-12 lg:grid-cols-2">
+          <div>
+            <h2 className={`mt-4 leading-tight ${TITULO_SECCAO}`}>
+              Queremos ver o seu <span className="text-red-600 dark:text-red-500">sistema no ar</span>
+            </h2>
+            <p className="mt-5 max-w-xl text-base leading-[1.5] text-zinc-600 dark:text-zinc-400">
+              Conte-nos o que precisa. Apresentamos uma proposta com prazo e investimento.
+            </p>
+            <ul className="mt-8 space-y-3">
+              {PASSOS.map((p) => (
+                <li key={p} className="flex items-center gap-3 text-sm">
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-white">
+                    <Check size={12} />
+                  </span>
+                  {p}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="rounded border border-zinc-200 bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-zinc-900 md:p-8">
+            <h3 className="text-lg font-extrabold">Peça a sua proposta</h3>
+            <p className="mb-6 mt-2 text-sm leading-[1.5] text-zinc-500 dark:text-zinc-400">Conte-nos o que precisa e conversamos sobre o seu projecto.</p>
+            <ContactFormComponent hideServiceSelect />
+          </div>
+        </div>
+      </NotchSection>
     </div>
   )
 }
