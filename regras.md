@@ -535,6 +535,31 @@ pontos um a um — o Silva já teve de os repetir várias vezes.
   menu de opções de uma linha abre para a esquerda.
 - Janelas (popups): **sem descrição por baixo do título**; o título em **letra menor** e **ao lado do ícone** (Silva, Outubro/2026).
 
+## Tamanhos de letra do site público (Silva, 07/12/2026)
+
+**Regra para qualquer página nova do site público, em qualquer projecto do Silva:** os tamanhos são os que o próprio site da VisualDesign usa (medidos no site em 07/12/2026: página inicial e Suporte). Vale o **tamanho, não o estilo** (cada projecto mantém as suas cores e fontes). Ao criar uma página, mede-se no navegador e compara-se com esta tabela antes de dar por feita.
+
+| Elemento | Computador / telemóvel | Classe Tailwind |
+|---|---|---|
+| Etiqueta acima do título (Eixo) | 14 px / 12 px, negrito, maiúsculas, espaço 0,05 em, vermelho | `text-xs sm:text-sm font-bold uppercase tracking-wider` |
+| Título de secção (H2) | 36 px / 24 px (30 px entre 640 e 768) | `text-2xl sm:text-3xl md:text-4xl font-extrabold` |
+| Título principal da página inicial (H1) | 44 px / 28 px (entre os dois, aumenta com o ecrã) | `text-[clamp(1.75rem,3.2vw+1rem,2.75rem)] font-bold leading-[1.15]` |
+| Título principal das páginas interiores (H1) | 30 px | `text-3xl font-bold` |
+| Descrição de secção e texto corrido | 16 px, altura de linha 1,5 | `text-base leading-[1.5]` |
+| Título de cartão (H3) | 18 px | `text-lg font-extrabold` |
+| Descrição de cartão | 14 px | `text-sm leading-[1.5]` |
+| Pergunta de separador (cartão de FAQ) | 14 px, negrito | `text-sm font-bold` |
+| Texto de apoio do separador («Clique para ver resposta detalhada») | 12 px, leve | `text-xs font-light` |
+| Resposta do separador aberto | 14 px | `text-sm leading-[1.5]` |
+| Botões | 14 px, negrito (a altura continua a ser a da regra 17 do Silva) | `text-sm font-bold` |
+| Etiqueta pequena (pílula, selo) | 12 px | `text-xs` |
+
+- A descrição nunca tem a letra do título nem próxima dele: título 18 px com descrição 14 px no cartão; título 36 px com texto 16 px na secção.
+- Em cartões e separadores o título fica sempre maior do que a descrição.
+- Medir no navegador (computador e 375 px) antes de entregar.
+
+**Banner com capturas (Silva, 07/12/2026):** o layout deve mostrar as capturas **por inteiro, sem cortes** (`object-contain`, com a proporção real da imagem, `aspect-ratio` do ficheiro). No computador a moldura do navegador tem efeitos (flutuar 6 s, risco de luz a descer 4 s, selo «No ar» a pulsar, dois selos flutuantes); no telemóvel o telemóvel fica por baixo do computador, sem sobrepor. Os efeitos param com «reduzir movimento» (`prefers-reduced-motion`). Implementado em `src/app/portfolio/page.tsx`.
+
 ## Telemóvel (≤ 768 px)
 
 - **Uma só coluna em tudo.** Exceções: o Menu (grelha de ícones) e os cartões (ex.: números da Dashboard) em duas

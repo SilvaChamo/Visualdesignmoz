@@ -23,6 +23,8 @@ import { EN } from '../generated/data';
 import { BotaoPassar } from './passar';
 import { TransferirDominio } from './transferir-dominio';
 import { dataPt, dataSo } from '../datas';
+import { nomeDoSubdominio, PortfolioNovo } from './portfolio-admin';
+import { podeGerirPortfolio } from '@/lib/portfolio-dono';
 
 // Textos novos do cabeçalho de Domínios e Subdomínios, já em inglês (regra do Silva: conteúdo novo entra traduzido)
 {
@@ -604,6 +606,12 @@ function ListaDominios({ abaDom = 'meus', abrirNovo = false }: { abaDom?: AbaDom
                 </>
               )}
               {!r.soEmail && !r.soDominio && <BotaoPassar dominio={r.name} />}
+              {!r.soEmail && podeGerirPortfolio(vh.s.pessoa?.email) && (
+                <>
+                  {' '}
+                  <MaisOpcoes aoLado itens={[['fa-briefcase', 'Adicionar ao portfólio', () => vh.openM(<PortfolioNovo dominio={r.name} nome={nomeDoSubdominio(r.name)} />)]]} />
+                </>
+              )}
             </>
           )}
         />
@@ -1347,8 +1355,7 @@ function NovoSubdominio({ d }: { d: string }) {
       const iv = setInterval(() => void vh.recarregar(true), 3000);
       const feito = await noServidor(vh, { acao: 'subdominio-criar', dominio: dom, sub: n, ssl: true, pasta: atras }, 'Subdomínio ' + n + '.' + dom + ' criado').finally(() => clearInterval(iv));
       if (!feito) await vh.recarregar(true);
-      else if (dom !== d) vh.toast(n + '.' + dom + ' criado. Para o ver na lista, escolha ' + dom + ' no seletor de cima.');
-    } else await noServidor(vh, { acao: 'subpasta-criar', dominio: dom, sub: n }, 'Endereço ' + dom + '/' + n + ' criado');
+      else if (dom !== d) vh.toast(n + '.' + dom + ' criado. Para o ver na lista, escolha ' + dom + ' no seletor de cima.');    } else await noServidor(vh, { acao: 'subpasta-criar', dominio: dom, sub: n }, 'Endereço ' + dom + '/' + n + ' criado');
   };
   return (
     <>
@@ -1465,8 +1472,7 @@ function Subdominios() {
             </div>
           ),
         },
-        { k: 'bw', t: 'Tráfego', cell: (r) => (r.dom ? trafego(r.dom.bwMb, a.bwLimMb) : '—') },
-        {
+        { k: 'bw', t: 'Tráfego', cell: (r) => (r.dom ? trafego(r.dom.bwMb, a.bwLimMb) : '—') },        {
           k: 'ssl',
           t: 'SSL',
           // a pasta abre com o certificado do domínio a que pertence
@@ -1497,6 +1503,7 @@ function Subdominios() {
               }],
               explorar,
               ...(r.dom.ssl !== 'ok' ? [['fa-lock', 'Emitir SSL', () => void noServidor(vh, { acao: 'ssl-le', dominio: r.nome }, 'Certificado emitido: ' + r.nome)] as [string, string, () => void]] : []),
+              ...(podeGerirPortfolio(vh.s.pessoa?.email) ? [['fa-briefcase', 'Adicionar ao portfólio', () => openM(<PortfolioNovo dominio={r.nome} nome={nomeDoSubdominio(r.nome)} />)] as [string, string, () => void]] : []),
               ['fa-trash', 'Apagar', () => apagarSub(r), true],
             ]}
           />
