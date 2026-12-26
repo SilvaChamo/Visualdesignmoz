@@ -7,7 +7,7 @@ import type { VH } from '../context';
 import { useVH } from '../context';
 import type { ScreenFn } from '../screens';
 import { DESC, EN, MENU } from '../generated/data';
-import { DASHBOARDS, eTrabalho, SERVICOS_PORTFOLIO } from '@/lib/portfolio-dono';
+import { DASHBOARDS, DESIGN_GRAFICO, eTrabalho, SERVICOS_PORTFOLIO } from '@/lib/portfolio-dono';
 import type { PortfolioSite } from '@/lib/portfolio-sites';
 import { DataTable } from './componentes';
 import { Confirmar } from './pacotes';
@@ -35,7 +35,7 @@ export function PortfolioNovo({ dominio = '', nome = '', site }: { dominio?: str
   const { t, closeM } = vh;
   const [d, setD] = useState(site ? (eTrabalho(site.dominio) ? '' : site.dominio) : dominio);
   const [n, setN] = useState(site?.nome ?? nome);
-  const [categoria, setCategoria] = useState(site?.categoria || SERVICOS_PORTFOLIO[0]);
+  const [categoria, setCategoria] = useState(site?.categoria === DESIGN_GRAFICO ? DESIGN_GRAFICO : SERVICOS_PORTFOLIO[0]);
   const [descricao, setDescricao] = useState(site?.descricao ?? '');
   const [url, setUrl] = useState(site?.url ?? '');
   const [imagem, setImagem] = useState<File | null>(null);
@@ -84,9 +84,9 @@ export function PortfolioNovo({ dominio = '', nome = '', site }: { dominio?: str
         <input value={n} onChange={(e) => setN(e.target.value)} placeholder="Ex.: Loja Exemplo" autoFocus />
       </div>
       <div className="f">
-        <label>{t('Serviço')}</label>
+        <label>{t('Categoria')}</label>
         <select value={categoria} onChange={(e) => setCategoria(e.target.value)}>
-          {(SERVICOS_PORTFOLIO.includes(categoria) ? SERVICOS_PORTFOLIO : [categoria, ...SERVICOS_PORTFOLIO]).map((x) => (
+          {SERVICOS_PORTFOLIO.map((x) => (
             <option key={x} value={x}>
               {t(x)}
             </option>
@@ -190,7 +190,7 @@ function Portfolio() {
       porPagina={25}
       cols={[
         { k: 'n', t: 'Nome', sort: (s) => s.nome, cell: (s) => <b>{s.nome}</b> },
-        { k: 's', t: 'Serviço', sort: (s) => s.categoria, cell: (s) => (s.categoria ? t(s.categoria) : '—') },
+        { k: 's', t: 'Categoria', sort: (s) => s.categoria, cell: (s) => (s.categoria ? t(s.categoria) : '—') },
         { k: 'd', t: 'Domínio', sort: (s) => s.dominio, cell: (s) => (eTrabalho(s.dominio) ? '—' : s.dominio) },
         { k: 'e', t: 'Estado', sort: (s) => String(s.mostrar), cell: (s) => t(s.mostrar ? 'Visível' : 'Escondido') },
       ]}

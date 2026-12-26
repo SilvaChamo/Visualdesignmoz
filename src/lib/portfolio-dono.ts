@@ -5,8 +5,9 @@ export function podeGerirPortfolio(email?: string): boolean {
   return DONOS.includes((email || '').trim().toLowerCase());
 }
 
-/** Os serviços que a VisualDesign presta: cada trabalho do portfólio leva um */
-export const SERVICOS_PORTFOLIO = ['Web Design', 'Sistemas e plataformas', 'Loja online', 'Design Gráfico', 'Branding e identidade visual', 'Marketing Digital', 'Redes sociais', 'SEO', 'Alojamento Web', 'Domínios', 'E-mail Profissional', 'Certificados SSL', 'Suporte e manutenção', 'Brindes e material promocional', 'Feiras e eventos'];
+/** As duas categorias do portfólio: o que não é Design Gráfico conta como Web Design */
+export const DESIGN_GRAFICO = 'Design Gráfico';
+export const SERVICOS_PORTFOLIO = ['Web Design', DESIGN_GRAFICO];
 
 /** Um trabalho sem site (design, brindes, eventos…) guarda-se com uma chave deste tipo no lugar do domínio */
 export const eTrabalho = (dominio: string) => dominio.endsWith('.trabalho.local');
