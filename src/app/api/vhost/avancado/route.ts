@@ -30,6 +30,7 @@ const H = '/usr/local/hestia/bin';
 /** Cópias próprias de cada conta (deploy/backup/vd-copia-conta); as do servidor (/backup) só o administrador as apaga */
 const COPIAS = '/var/backups/vhost-contas';
 const COPIAR = '/usr/local/sbin/vd-copia-conta';
+const CRIAR_COPIA = '/usr/local/sbin/vd-copia-conta criar';
 const unidadeCopia = (conta: string) => `vd-copia-${conta.replace(/\./g, '_')}`;
 const nomeCopia = (conta: string, f: string) => new RegExp(`^${conta.replace(/\./g, '\\.')}\\.[0-9_-]+\\.tar$`).test(f);
 const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64');
@@ -54,7 +55,7 @@ function lerAgendas(txt: string): Agenda[] {
   }
   return out.slice(0, 8);
 }
-const linhaAgenda = (conta: string, a: Agenda) => `${a.pausada ? '#PAUSADA ' : ''}${a.min} ${a.hora} ${a.freq === 'mensal' ? a.dia : '*'} * ${a.freq === 'semanal' ? a.dia : '*'} root ${COPIAR} criar ${conta} >/dev/null 2>&1`;
+const linhaAgenda = (conta: string, a: Agenda) => `${a.pausada ? '#PAUSADA ' : ''}${a.min} ${a.hora} ${a.freq === 'mensal' ? a.dia : '*'} * ${a.freq === 'semanal' ? a.dia : '*'} root ${CRIAR_COPIA} ${conta} >/dev/null 2>&1`;
 /** Grava o ficheiro do cron com estas agendas (sem nenhuma, apaga o ficheiro) */
 async function escreverAgendas(conta: string, lista: Agenda[]): Promise<{ ok: boolean; error: string }> {
   const f = ficheiroAgenda(conta);
@@ -199,6 +200,8 @@ export async function GET(req: NextRequest) {
       const f = sp.get('f') || '';
       if (!nomeCopia(conta, f)) return NextResponse.json({ erro: 'Cópia inválida.' }, { status: 400 });
       const doServidor = sp.get('origem') === 'servidor';
+      // do servidor, só o que ele regista nesta conta (um ficheiro antigo com o mesmo nome de conta não se entrega)
+      if (doServidor && !json<Record<string, unknown>>(await executeServerCommand(`${H}/v-list-user-backups ${conta} json`, { timeoutMs: 20_000 }), {})[f]) return NextResponse.json({ erro: 'Cópia inexistente.' }, { status: 404 });
       const caminho = doServidor ? '/backup/' + f : `${COPIAS}/${conta}/${f}`;
       if (!(await executeServerCommand(`test -f ${q(caminho)} && echo SIM`, { timeoutMs: 20_000 })).includes('SIM')) return NextResponse.json({ erro: 'Cópia inexistente.' }, { status: 404 });
       const fluxo = streamServerFile(caminho);
