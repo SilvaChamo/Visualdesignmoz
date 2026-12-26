@@ -285,7 +285,7 @@ export const INTEGRACAO_JS = String.raw`
       [[880,0],[1175,0.17]].forEach(function(n){
         var o=c.createOscillator(),g=c.createGain(),i=t+n[1];
         o.type='sine';o.frequency.value=n[0];
-        g.gain.setValueAtTime(0.0001,i);g.gain.exponentialRampToValueAtTime(0.25,i+0.02);g.gain.exponentialRampToValueAtTime(0.0001,i+0.45);
+        g.gain.setValueAtTime(0.0001,i);g.gain.exponentialRampToValueAtTime(1,i+0.02);g.gain.exponentialRampToValueAtTime(0.0001,i+0.45);
         o.connect(g);g.connect(c.destination);o.start(i);o.stop(i+0.5);
       });
     }
