@@ -1,4 +1,6 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { compressImageToMaxSize } from '@/lib/image-compress';
+import { eTrabalho } from '@/lib/portfolio-dono';
 
 export type PortfolioSite = {
   dominio: string;
@@ -7,6 +9,11 @@ export type PortfolioSite = {
   descricao: string;
   url: string;
   mostrar: boolean;
+  /** imagens guardadas no armazenamento (não são colunas da tabela) */
+  imagem?: string;
+  dashboard?: string;
+  capturaComputador?: string;
+  capturaTelemovel?: string;
 };
 
 const CAMPOS = 'dominio, nome, categoria, descricao, url, mostrar';
@@ -30,7 +37,7 @@ export function validarPortfolio(corpo: Record<string, unknown>): { erro: string
       nome,
       categoria: limpo(corpo.categoria, 80),
       descricao: limpo(corpo.descricao, 300),
-      url: url || `https://${dominio}`,
+      url: url || (eTrabalho(dominio) ? '' : `https://${dominio}`),
       mostrar: corpo.mostrar !== false,
     },
   };
@@ -43,7 +50,35 @@ export async function listarPortfolio(soVisiveis: boolean): Promise<PortfolioSit
   if (soVisiveis) q = q.eq('mostrar', true);
   const { data, error } = await q;
   if (error) throw new Error(error.message);
-  return (data || []) as PortfolioSite[];
+  const imagens = await listarImagens();
+  return ((data || []) as PortfolioSite[]).map((s) => ({
+    ...s,
+    imagem: imagens.get(s.dominio + '__imagem'),
+    dashboard: imagens.get(s.dominio + '__dashboard'),
+    capturaComputador: imagens.get(s.dominio + '__computador'),
+    capturaTelemovel: imagens.get(s.dominio + '__telemovel'),
+  }));
+}
+
+const BALDE = 'portfolio';
+export type TipoImagem = 'imagem' | 'dashboard' | 'computador' | 'telemovel';
+
+/** nome do ficheiro → endereço público (com a data, para uma imagem trocada aparecer logo) */
+async function listarImagens(): Promise<Map<string, string>> {
+  const balde = getSupabaseAdmin()?.storage.from(BALDE);
+  const { data } = (await balde?.list('', { limit: 1000 })) || { data: null };
+  return new Map((data || []).map((f) => [f.name, `${balde!.getPublicUrl(f.name).data.publicUrl}?v=${Date.parse(f.updated_at || '') || 0}`]));
+}
+
+export async function guardarImagem(dominio: string, tipo: TipoImagem, bytes: Buffer, mime: string): Promise<string> {
+  const db = getSupabaseAdmin();
+  if (!db) throw new Error('Base de dados não configurada.');
+  await db.storage.createBucket(BALDE, { public: true }); // já existir não é erro que interesse
+  const { buffer, contentType } = await compressImageToMaxSize(bytes, mime, 300 * 1024);
+  const nome = `${dominio}__${tipo}`;
+  const { error } = await db.storage.from(BALDE).upload(nome, buffer, { contentType, upsert: true });
+  if (error) throw new Error(error.message);
+  return db.storage.from(BALDE).getPublicUrl(nome).data.publicUrl;
 }
 
 export async function guardarPortfolio(item: PortfolioSite): Promise<void> {
@@ -65,4 +100,5 @@ export async function apagarPortfolio(dominio: string): Promise<void> {
   if (!db) throw new Error('Base de dados não configurada.');
   const { error } = await db.from('portfolio_sites').delete().eq('dominio', dominio);
   if (error) throw new Error(error.message);
+  await db.storage.from(BALDE).remove(['imagem', 'dashboard', 'computador', 'telemovel'].map((t) => `${dominio}__${t}`));
 }
