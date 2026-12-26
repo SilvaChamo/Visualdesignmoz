@@ -7,7 +7,7 @@ import type { VH } from '../context';
 import { useVH } from '../context';
 import type { ScreenFn } from '../screens';
 import { DESC, EN, MENU } from '../generated/data';
-import { eTrabalho, SERVICOS_PORTFOLIO } from '@/lib/portfolio-dono';
+import { DASHBOARDS, eTrabalho, SERVICOS_PORTFOLIO } from '@/lib/portfolio-dono';
 import type { PortfolioSite } from '@/lib/portfolio-sites';
 import { DataTable } from './componentes';
 import { Confirmar } from './pacotes';
@@ -39,7 +39,8 @@ export function PortfolioNovo({ dominio = '', nome = '', site }: { dominio?: str
   const [descricao, setDescricao] = useState(site?.descricao ?? '');
   const [url, setUrl] = useState(site?.url ?? '');
   const [imagem, setImagem] = useState<File | null>(null);
-  const [dashboard, setDashboard] = useState<File | null>(null);
+  const [novas, setNovas] = useState<Record<string, File>>({});
+  const [guardadas, setGuardadas] = useState(site?.dashboards || []);
   const [aGravar, setAGravar] = useState(false);
 
   const carregar = async (chave: string, tipo: string, file: File) => {
@@ -53,6 +54,13 @@ export function PortfolioNovo({ dominio = '', nome = '', site }: { dominio?: str
     return false;
   };
 
+  const retirar = async (tipo: string, i: number) => {
+    const r = await fetch(`/api/vhost/portfolio?dominio=${encodeURIComponent(site!.dominio)}&tipo=${tipo}`, { method: 'DELETE' });
+    if (!r.ok) return vh.toast('Não foi possível gravar no portfólio.');
+    setGuardadas((x) => x.map((u, k) => (k === i ? '' : u)));
+    window.dispatchEvent(new Event(MUDOU));
+  };
+
   const gravar = async () => {
     if (!n.trim()) return vh.toast('Escreva o nome do trabalho');
     const chave = site?.dominio || d.trim().toLowerCase() || `t${Date.now().toString(36)}.trabalho.local`;
@@ -60,7 +68,7 @@ export function PortfolioNovo({ dominio = '', nome = '', site }: { dominio?: str
     setAGravar(true);
     let feito = await gravarPortfolio(vh, { dominio: chave, nome: n, categoria, descricao, url, mostrar: site?.mostrar ?? true }, site ? 'Portfólio actualizado' : 'Adicionado ao portfólio');
     if (feito && imagem) feito = await carregar(chave, 'imagem', imagem);
-    if (feito && dashboard) feito = await carregar(chave, 'dashboard', dashboard);
+    for (const [tipo, file] of Object.entries(novas)) if (feito) feito = await carregar(chave, tipo, file);
     setAGravar(false);
     window.dispatchEvent(new Event(MUDOU));
     if (feito) closeM();
@@ -98,10 +106,36 @@ export function PortfolioNovo({ dominio = '', nome = '', site }: { dominio?: str
         <label>{t('Imagem principal (vazio: captura do site online)')}</label>
         <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setImagem(e.target.files?.[0] || null)} />
       </div>
-      <div className="f">
-        <label>{t('Imagem da dashboard do site')}</label>
-        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setDashboard(e.target.files?.[0] || null)} />
-      </div>
+      {DASHBOARDS.map((tipo, i) => (
+        <div className="f" key={tipo}>
+          <label>
+            {t('Imagem da dashboard')} {i + 1}
+          </label>
+          {guardadas[i] && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={guardadas[i]} alt="" style={{ width: 96, height: 60, objectFit: 'cover', objectPosition: 'top' }} />
+              <button type="button" className="btn g sm" onClick={() => retirar(tipo, i)}>
+                <i className="fa-solid fa-trash-can" />
+                {t('Retirar')}
+              </button>
+            </div>
+          )}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              setNovas((x) => {
+                const y = { ...x };
+                if (file) y[tipo] = file;
+                else delete y[tipo];
+                return y;
+              });
+            }}
+          />
+        </div>
+      ))}
       <div className="mfoot">
         <button className="btn g" onClick={closeM}>
           {t('Cancelar')}

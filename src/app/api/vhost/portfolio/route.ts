@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminOrReseller } from '@/lib/panel-api-auth';
-import { podeGerirPortfolio } from '@/lib/portfolio-dono';
-import { apagarPortfolio, guardarImagem, guardarPortfolio, listarPortfolio, mudarMostrarPortfolio, validarPortfolio } from '@/lib/portfolio-sites';
+import { DASHBOARDS, podeGerirPortfolio } from '@/lib/portfolio-dono';
+import { apagarPortfolio, guardarImagem, guardarPortfolio, listarPortfolio, mudarMostrarPortfolio, removerImagem, validarPortfolio, type TipoImagem } from '@/lib/portfolio-sites';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,13 +37,15 @@ export async function POST(req: NextRequest) {
   }
 }
 
+const TIPOS: string[] = ['imagem', ...DASHBOARDS];
+
 /** Imagem principal ou da dashboard de um trabalho */
 async function carregarImagem(req: NextRequest) {
   const form = await req.formData();
   const file = form.get('file');
-  const tipo = String(form.get('tipo'));
+  const tipo = String(form.get('tipo')) as TipoImagem;
   const v = validarPortfolio({ dominio: form.get('dominio'), nome: '-' });
-  if ('erro' in v || !(file instanceof File) || (tipo !== 'imagem' && tipo !== 'dashboard')) return NextResponse.json({ erro: 'Dados em falta.' }, { status: 400 });
+  if ('erro' in v || !(file instanceof File) || !TIPOS.includes(tipo)) return NextResponse.json({ erro: 'Dados em falta.' }, { status: 400 });
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) return NextResponse.json({ erro: 'A imagem tem de ser JPG, PNG ou WebP, até 10 MB.' }, { status: 400 });
   try {
     await guardarImagem(v.item.dominio, tipo, Buffer.from(await file.arrayBuffer()), file.type);
@@ -71,8 +73,12 @@ export async function DELETE(req: NextRequest) {
   if (!('ok' in a)) return a.erro;
   const dominio = req.nextUrl.searchParams.get('dominio') || '';
   if (!dominio) return NextResponse.json({ erro: 'Dados em falta.' }, { status: 400 });
+  const tipo = req.nextUrl.searchParams.get('tipo');
+  if (tipo && !TIPOS.includes(tipo)) return NextResponse.json({ erro: 'Dados em falta.' }, { status: 400 });
   try {
-    await apagarPortfolio(dominio.toLowerCase());
+    // com «tipo», retira-se só essa imagem
+    if (tipo) await removerImagem(dominio.toLowerCase(), tipo as TipoImagem);
+    else await apagarPortfolio(dominio.toLowerCase());
     return NextResponse.json({ ok: true });
   } catch (e) {
     return NextResponse.json({ erro: (e as Error).message }, { status: 500 });

@@ -8,7 +8,7 @@ import { NotchSection } from '@/components/home/NotchSection'
 import { ContactFormComponent } from '@/components/forms/ContactForm'
 import { eTrabalho } from '@/lib/portfolio-dono'
 
-type Site = { dominio: string; nome: string; categoria: string; descricao: string; url: string; destaque?: boolean; imagem?: string; dashboard?: string }
+type Site = { dominio: string; nome: string; categoria: string; descricao: string; url: string; destaque?: boolean; imagem?: string; dashboards?: string[] }
 
 const SITES_INICIAIS: Site[] = [
   { dominio: 'ammoplay.visualdesignmoz.com', nome: 'Ammoplay', categoria: '', descricao: '', url: '' },
@@ -59,6 +59,8 @@ export default function PortfolioPage() {
   const [sites, setSites] = useState<Site[]>(SITES_INICIAIS)
   const [filtro, setFiltro] = useState(TODOS)
   const [faqAberta, setFaqAberta] = useState<number | null>(null)
+  // imagem da dashboard escolhida em cada cartão (sem escolha: a imagem do site)
+  const [escolhida, setEscolhida] = useState<Record<string, string>>({})
 
   useEffect(() => {
     let ativo = true
@@ -207,8 +209,9 @@ export default function PortfolioPage() {
           <div className="vd-faixa mt-12 overflow-hidden">
             <div className="vd-fita flex w-max" style={{ animation: `vd-correr ${metade.length * 8}s linear infinite` }}>
               {[...metade, ...metade].map((s, i) => {
-                const principal = captura(s, 'computador')
-                const miniatura = s.dashboard || captura(s, 'telemovel')
+                const paineis = (s.dashboards || []).filter(Boolean)
+                const principal = paineis.includes(escolhida[s.dominio]) ? escolhida[s.dominio] : captura(s, 'computador')
+                const miniatura = paineis.length ? '' : captura(s, 'telemovel')
                 const endereco = s.url || (eTrabalho(s.dominio) ? '' : `https://${s.dominio}`)
                 const copia = i >= visiveis.length
                 return (
@@ -222,7 +225,17 @@ export default function PortfolioPage() {
                       )}
                       {miniatura && (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={miniatura} alt="" loading="lazy" className={`absolute bottom-3 right-3 rounded border-2 border-white object-cover object-top shadow-lg ${s.dashboard ? 'aspect-[16/10] w-[34%]' : 'aspect-[390/844] w-[18%]'}`} />
+                        <img src={miniatura} alt="" loading="lazy" className="absolute bottom-3 right-3 aspect-[390/844] w-[18%] rounded border-2 border-white object-cover object-top shadow-lg" />
+                      )}
+                      {paineis.length > 0 && (
+                        <div className="absolute inset-x-2 bottom-2 flex justify-center gap-1.5">
+                          {[captura(s, 'computador'), ...paineis].filter(Boolean).map((u, k) => (
+                            <button key={u} type="button" aria-label="Ver esta imagem" tabIndex={copia ? -1 : undefined} onClick={() => setEscolhida((x) => ({ ...x, [s.dominio]: u }))} className={`aspect-[16/10] w-[15%] overflow-hidden rounded border-2 shadow-lg ${u === principal ? 'border-red-600' : 'border-white'}`}>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={u} alt="" loading="lazy" className="h-full w-full object-cover object-top" />
+                            </button>
+                          ))}
+                        </div>
                       )}
                     </div>
                     <div className="flex flex-1 flex-col gap-2 p-5">

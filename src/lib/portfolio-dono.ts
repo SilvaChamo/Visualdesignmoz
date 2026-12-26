@@ -10,3 +10,6 @@ export const SERVICOS_PORTFOLIO = ['Web Design', 'Sistemas e plataformas', 'Loja
 
 /** Um trabalho sem site (design, brindes, eventos…) guarda-se com uma chave deste tipo no lugar do domínio */
 export const eTrabalho = (dominio: string) => dominio.endsWith('.trabalho.local');
+
+/** Os 5 espaços para imagens da dashboard de cada site */
+export const DASHBOARDS = ['dashboard', 'dashboard2', 'dashboard3', 'dashboard4', 'dashboard5'] as const;

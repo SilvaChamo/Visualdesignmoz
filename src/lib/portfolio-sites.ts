@@ -1,6 +1,6 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { compressImageToMaxSize } from '@/lib/image-compress';
-import { eTrabalho } from '@/lib/portfolio-dono';
+import { DASHBOARDS, eTrabalho } from '@/lib/portfolio-dono';
 
 export type PortfolioSite = {
   dominio: string;
@@ -11,7 +11,8 @@ export type PortfolioSite = {
   mostrar: boolean;
   /** imagens guardadas no armazenamento (não são colunas da tabela) */
   imagem?: string;
-  dashboard?: string;
+  /** um endereço por espaço (vazio = sem imagem) */
+  dashboards?: string[];
   capturaComputador?: string;
   capturaTelemovel?: string;
 };
@@ -54,14 +55,19 @@ export async function listarPortfolio(soVisiveis: boolean): Promise<PortfolioSit
   return ((data || []) as PortfolioSite[]).map((s) => ({
     ...s,
     imagem: imagens.get(s.dominio + '__imagem'),
-    dashboard: imagens.get(s.dominio + '__dashboard'),
+    dashboards: DASHBOARDS.map((d) => imagens.get(`${s.dominio}__${d}`) || ''),
     capturaComputador: imagens.get(s.dominio + '__computador'),
     capturaTelemovel: imagens.get(s.dominio + '__telemovel'),
   }));
 }
 
 const BALDE = 'portfolio';
-export type TipoImagem = 'imagem' | 'dashboard' | 'computador' | 'telemovel';
+export type TipoImagem = 'imagem' | (typeof DASHBOARDS)[number] | 'computador' | 'telemovel';
+
+export async function removerImagem(dominio: string, tipo: TipoImagem): Promise<void> {
+  const { error } = (await getSupabaseAdmin()?.storage.from(BALDE).remove([`${dominio}__${tipo}`])) || { error: null };
+  if (error) throw new Error(error.message);
+}
 
 /** nome do ficheiro → endereço público (com a data, para uma imagem trocada aparecer logo) */
 async function listarImagens(): Promise<Map<string, string>> {
@@ -100,5 +106,5 @@ export async function apagarPortfolio(dominio: string): Promise<void> {
   if (!db) throw new Error('Base de dados não configurada.');
   const { error } = await db.from('portfolio_sites').delete().eq('dominio', dominio);
   if (error) throw new Error(error.message);
-  await db.storage.from(BALDE).remove(['imagem', 'dashboard', 'computador', 'telemovel'].map((t) => `${dominio}__${t}`));
+  await db.storage.from(BALDE).remove(['imagem', ...DASHBOARDS, 'computador', 'telemovel'].map((t) => `${dominio}__${t}`));
 }

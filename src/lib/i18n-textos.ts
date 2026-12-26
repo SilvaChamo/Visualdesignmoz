@@ -9,6 +9,7 @@
 
 export const EN: Record<string, string> = {
   // portfólio (26/12/2026)
+  "Ver esta imagem": "View this image",
   "Quanto tempo demora a construir um site?": "How long does it take to build a website?",
   "Depende do tamanho do projecto. Depois de analisarmos a sua necessidade, apresentamos um prazo por escrito": "It depends on the size of the project. After reviewing your needs, we give you a written timeline",
   "Usam modelos prontos ou desenho à medida?": "Do you use templates or custom design?",

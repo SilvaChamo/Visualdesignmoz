@@ -49,4 +49,5 @@ export const portfolio: Record<string, string> = {
  "Suporte e manutenção": "Support and maintenance",
  "Brindes e material promocional": "Gifts and promotional material",
  "Feiras e eventos": "Fairs and events",
+ "Imagem da dashboard": "Dashboard image",
 };
