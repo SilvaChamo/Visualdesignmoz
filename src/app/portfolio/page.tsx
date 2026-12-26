@@ -1,13 +1,14 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowRight, Check, CircleHelp, Globe, Layers, Minus, Plus, Settings } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Globe, Layers, Settings } from 'lucide-react'
 import { NotchSection } from '@/components/home/NotchSection'
 import { ContactFormComponent } from '@/components/forms/ContactForm'
+import { DESIGN_GRAFICO, eTrabalho } from '@/lib/portfolio-dono'
 
-type Site = { dominio: string; nome: string; categoria: string; descricao: string; url: string; destaque?: boolean }
+type Site = { dominio: string; nome: string; categoria: string; descricao: string; url: string; destaque?: boolean; imagem?: string; dashboards?: string[] }
 
 const SITES_INICIAIS: Site[] = [
   { dominio: 'ammoplay.visualdesignmoz.com', nome: 'Ammoplay', categoria: '', descricao: '', url: '' },
@@ -16,24 +17,14 @@ const SITES_INICIAIS: Site[] = [
   { dominio: 'revistaterra.visualdesignmoz.com', nome: 'Revista Terra', categoria: '', descricao: '', url: '' },
 ]
 
-const COM_CAPTURAS = ['ammoplay.visualdesignmoz.com', 'esj.visualdesignmoz.com', 'gabinfo.visualdesignmoz.com', 'revistaterra.visualdesignmoz.com']
-
-const FAQ = [
-  { q: 'Quanto tempo demora a construir um site?', a: 'Depende do tamanho do projecto. Depois de analisarmos a sua necessidade, apresentamos um prazo por escrito' },
-  { q: 'Usam modelos prontos ou desenho à medida?', a: 'Desenhamos cada site a partir da identidade da sua marca e dos objectivos do seu negócio' },
-  { q: 'Em que plataformas constroem?', a: 'Construímos sistemas à medida, com painel de gestão, subdomínios e e-mail. Recomendamos a solução mais adequada depois da análise' },
-  { q: 'O meu site vai ser optimizado para os motores de busca?', a: 'Sim. Os sites são construídos com boas práticas de SEO: código limpo, imagens optimizadas, carregamento rápido e títulos bem organizados' },
-  { q: 'Escrevem o texto do site?', a: 'Podemos ajudar a organizar e escrever os textos, ou trabalhar com os textos que nos enviar' },
-  { q: 'Oferecem alojamento e manutenção?', a: 'Sim. Tratamos do alojamento, do domínio, do e-mail e da manutenção do site' },
-  { q: 'Quantas revisões estão incluídas?', a: 'Fazemos rondas de revisão em cada etapa, até o cliente ficar satisfeito. O número exacto fica na proposta' },
-  { q: 'Podem redesenhar o meu site actual?', a: 'Sim. Analisamos o site actual e construímos uma versão nova, mantendo o que já funciona' },
-  { q: 'O que acontece depois do lançamento?', a: 'Não desaparecemos depois da entrega: a equipa continua com o suporte e a manutenção' },
-  { q: 'Como começo?', a: 'Fale connosco. Analisamos a necessidade e apresentamos uma proposta com prazo e investimento' },
-]
-
 const PASSOS = ['Análise da sua necessidade', 'Proposta com prazo e investimento', 'Painel para gerir o site', 'Subdomínios no mesmo projecto', 'Suporte depois da entrega']
 
-const TODOS = 'Todos'
+/** Imagem de um site: a carregada no painel; senão a captura do site que está online */
+function captura(s: Site, tipo: 'computador' | 'telemovel') {
+  if (tipo === 'computador' && s.imagem) return s.imagem
+  if (eTrabalho(s.dominio)) return ''
+  return `/api/public/portfolio/captura?d=${s.dominio}&t=${tipo}`
+}
 
 const TITULO_SECCAO = 'text-2xl font-extrabold sm:text-3xl md:text-4xl'
 
@@ -49,8 +40,20 @@ function Eixo({ children, centrado = true }: { children: React.ReactNode; centra
 
 export default function PortfolioPage() {
   const [sites, setSites] = useState<Site[]>(SITES_INICIAIS)
-  const [filtro, setFiltro] = useState(TODOS)
-  const [faqAberta, setFaqAberta] = useState<number | null>(null)
+  // imagem da dashboard escolhida em cada cartão (sem escolha: a imagem do site)
+  const [escolhida, setEscolhida] = useState<Record<string, string>>({})
+  // carrossel: avança um cartão de cada vez; pára com o rato ou o teclado em cima
+  const [passo, setPasso] = useState(0)
+  const [comTransicao, setComTransicao] = useState(true)
+  const [parado, setParado] = useState(false)
+  useEffect(() => {
+    if (parado || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const relogio = setInterval(() => {
+      setComTransicao(true)
+      setPasso((p) => p + 1)
+    }, 3500)
+    return () => clearInterval(relogio)
+  }, [parado])
 
   useEffect(() => {
     let ativo = true
@@ -65,9 +68,76 @@ export default function PortfolioPage() {
     }
   }, [])
 
-  const categorias = useMemo(() => [TODOS, ...Array.from(new Set(sites.map((s) => s.categoria).filter(Boolean)))], [sites])
-  const visiveis = filtro === TODOS ? sites : sites.filter((s) => s.categoria === filtro)
-  const destaqueSite = sites.find((s) => s.destaque && COM_CAPTURAS.includes(s.dominio)) || sites.find((s) => COM_CAPTURAS.includes(s.dominio)) || sites[0]
+  // duas categorias: os sites (carrossel) e o design gráfico (grelha)
+  const web = sites.filter((s) => s.categoria !== DESIGN_GRAFICO)
+  const design = sites.filter((s) => s.categoria === DESIGN_GRAFICO)
+  const destaqueSite = web.find((s) => s.destaque && !eTrabalho(s.dominio)) || web.find((s) => !eTrabalho(s.dominio)) || SITES_INICIAIS[0]
+  // cada metade da fita tem pelo menos 4 cartões, para encher o ecrã; a segunda é igual à primeira (volta sem salto)
+  const metade = Array.from({ length: Math.ceil(4 / Math.max(1, web.length)) }, () => web).flat()
+
+  const anterior = () => {
+    if (passo > 0) {
+      setComTransicao(true)
+      setPasso(passo - 1)
+      return
+    }
+    // no princípio: salta sem se ver para a cópia e recua daí
+    setComTransicao(false)
+    setPasso(metade.length)
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        setComTransicao(true)
+        setPasso(metade.length - 1)
+      }),
+    )
+  }
+  const seguinte = () => {
+    setComTransicao(true)
+    setPasso((p) => (p >= metade.length ? 1 : p + 1))
+  }
+
+  const cartao = (s: Site, chave: string, copia: boolean, classe: string) => {
+    const paineis = (s.dashboards || []).filter(Boolean)
+    const principal = paineis.includes(escolhida[s.dominio]) ? escolhida[s.dominio] : captura(s, 'computador')
+    const miniatura = paineis.length ? '' : captura(s, 'telemovel')
+    const endereco = s.url || (eTrabalho(s.dominio) ? '' : `https://${s.dominio}`)
+    return (
+      <article key={chave} aria-hidden={copia || undefined} className={`flex flex-col overflow-hidden rounded bg-white shadow-sm dark:bg-zinc-950 ${classe}`}>
+        <div className="relative w-full overflow-hidden bg-zinc-100 dark:bg-zinc-900" style={{ aspectRatio: '16 / 10' }}>
+          {principal ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={principal} alt={`Página inicial de ${s.nome} em computador`} loading="lazy" className="h-full w-full object-cover object-top" />
+          ) : (
+            <Globe size={40} className="absolute inset-0 m-auto text-zinc-400" />
+          )}
+          {miniatura && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={miniatura} alt="" loading="lazy" className="absolute bottom-3 right-3 aspect-[390/844] w-[18%] rounded border-2 border-white object-cover object-top shadow-lg" />
+          )}
+          {paineis.length > 0 && (
+            <div className="absolute inset-x-2 bottom-2 flex justify-center gap-1.5">
+              {[captura(s, 'computador'), ...paineis].filter(Boolean).map((u, k) => (
+                <button key={u} type="button" aria-label="Ver esta imagem" tabIndex={copia ? -1 : undefined} onClick={() => setEscolhida((x) => ({ ...x, [s.dominio]: u }))} className={`aspect-[16/10] w-[15%] overflow-hidden rounded border-2 shadow-lg ${u === principal ? 'border-red-600' : 'border-white'}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={u} alt="" loading="lazy" className="h-full w-full object-cover object-top" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="flex flex-1 flex-col gap-2 p-5">
+                                <h3 className="truncate text-lg font-extrabold">{s.nome}</h3>
+          {s.descricao && <p className="line-clamp-2 text-sm leading-[1.5] text-zinc-600 dark:text-zinc-400">{s.descricao}</p>}
+          {!eTrabalho(s.dominio) && <p className="truncate text-xs leading-[1.5] text-zinc-500">{s.dominio}</p>}
+          {endereco && (
+            <a href={endereco} target="_blank" rel="noopener noreferrer" tabIndex={copia ? -1 : undefined} className="mt-auto inline-flex h-8 w-fit items-center gap-2 rounded bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700">
+              Ver projecto <ArrowRight size={13} />
+            </a>
+          )}
+        </div>
+      </article>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-white text-zinc-900 dark:bg-[#09090b] dark:text-zinc-100">
@@ -75,14 +145,12 @@ export default function PortfolioPage() {
         @keyframes vd-flutuar { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-15px); } }
         @keyframes vd-varrer { 0% { top: 0%; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
         @keyframes vd-pulsar { 0%, 100% { opacity: 0.4; transform: scale(1); } 50% { opacity: 0.9; transform: scale(1.15); } }
+        @media (prefers-reduced-motion: reduce) { .vd-faixa { overflow-x: auto; } }
         @keyframes vd-entrar { 0% { opacity: 0; transform: translateY(40px); } 100% { opacity: 1; transform: translateY(0px); } }
         @media (prefers-reduced-motion: reduce) { .vd-anim { animation: none !important; } }
       `}</style>
 
-      <NotchSection shape="start" first bg="bg-zinc-50 dark:bg-[#09090b]" className="relative overflow-hidden px-6 pb-24 pt-[140px] md:pb-32 md:pt-[170px]">
-        <div className="pointer-events-none absolute inset-0 opacity-[0.07] dark:opacity-[0.14]">
-          <Image src={`/assets/portfolio/${destaqueSite.dominio}-computador.jpg`} alt="" fill sizes="100vw" className="object-cover object-top blur-[2px]" />
-        </div>
+      <NotchSection shape="start" first bg="bg-[#141414] [html.dark_&]:bg-[#09090b]" className="dark z-30 text-zinc-100 px-6 pb-24 pt-[140px] md:pb-32 md:pt-[170px]">
         <div className="relative mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-2">
           <div>
             <span className="inline-flex items-center rounded-full border border-red-600/30 bg-red-600/5 px-4 py-1.5 text-xs font-semibold text-red-600 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">
@@ -108,7 +176,7 @@ export default function PortfolioPage() {
           </div>
 
           <div className="relative mx-auto w-full max-w-[640px] lg:mx-0">
-            <div className="[transform:perspective(1400px)_rotateY(-6deg)_rotateX(2deg)] transition-transform duration-500 md:hover:[transform:none]">
+            <div>
               <div className="vd-anim relative" style={{ animation: 'vd-entrar 0.8s ease-out both, vd-flutuar 6s ease-in-out 0.8s infinite' }}>
                 <div className="relative overflow-hidden rounded border border-red-600/25 bg-white shadow-2xl shadow-zinc-900/15 dark:border-red-500/25 dark:bg-zinc-900 dark:shadow-black/50">
                   <span className="absolute inset-x-0 top-0 z-10 h-[3px] bg-red-600" />
@@ -119,7 +187,7 @@ export default function PortfolioPage() {
                     <span className="ml-3 text-xs text-zinc-500 dark:text-zinc-400">{destaqueSite.dominio}</span>
                   </div>
                   <div className="relative w-full" style={{ aspectRatio: '1280 / 800' }}>
-                    <Image src={`/assets/portfolio/${destaqueSite.dominio}-computador.jpg`} alt={`Página inicial de ${destaqueSite.nome} em computador`} fill sizes="(min-width: 1024px) 600px, 100vw" className="object-contain" />
+                    <Image src={captura({ ...destaqueSite, imagem: '' }, 'computador')} unoptimized alt={`Página inicial de ${destaqueSite.nome} em computador`} fill sizes="(min-width: 1024px) 600px, 100vw" className="object-contain" />
                     <span className="absolute inset-x-0 top-0 z-10 h-0.5 bg-gradient-to-r from-transparent via-red-600 to-transparent shadow-[0_0_12px_rgba(220,38,38,0.8)]" style={{ animation: 'vd-varrer 4s linear infinite' }} />
                     <span className="absolute left-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-white/90 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-600 backdrop-blur dark:bg-zinc-900/90">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.9)]" style={{ animation: 'vd-pulsar 1.8s ease-in-out infinite' }} />
@@ -131,7 +199,7 @@ export default function PortfolioPage() {
                 <div className="relative ml-auto mt-4 w-[38%] md:absolute md:-bottom-6 md:-right-6 md:mt-0 md:w-[26%]">
                   <div className="overflow-hidden rounded border-[6px] border-zinc-800 bg-zinc-800 shadow-2xl" style={{ aspectRatio: '390 / 844' }}>
                     <div className="relative h-full w-full bg-white">
-                      <Image src={`/assets/portfolio/${destaqueSite.dominio}-telemovel.jpg`} alt={`Página inicial de ${destaqueSite.nome} em telemóvel`} fill sizes="(min-width: 768px) 170px, 38vw" className="object-contain" />
+                      <Image src={captura(destaqueSite, 'telemovel')} unoptimized alt={`Página inicial de ${destaqueSite.nome} em telemóvel`} fill sizes="(min-width: 768px) 170px, 38vw" className="object-contain" />
                     </div>
                   </div>
                 </div>
@@ -160,10 +228,10 @@ export default function PortfolioPage() {
         </div>
       </NotchSection>
 
-      <NotchSection shape="mid-alt" bg="bg-white dark:bg-[#141414]" className="px-6 py-16 sm:py-24">
+      <NotchSection shape="mid" bg="bg-white dark:bg-[#141414]" className="px-6 py-16 sm:py-24">
         <div id="projectos" className="mx-auto max-w-7xl">
           <div className="text-center">
-            <Eixo>Os nossos projectos</Eixo>
+            <Eixo>Web design</Eixo>
             <h2 className={`mt-4 leading-tight ${TITULO_SECCAO}`}>
               Sites que <span className="text-red-600 dark:text-red-500">criámos</span>
             </h2>
@@ -172,62 +240,48 @@ export default function PortfolioPage() {
             </p>
           </div>
 
-          {categorias.length > 1 && (
-            <div className="mt-10 flex flex-wrap justify-center gap-2">
-              {categorias.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setFiltro(c)}
-                  className={`inline-flex h-8 items-center rounded-full border px-4 text-sm font-semibold transition-colors ${
-                    filtro === c
-                      ? 'border-red-600 bg-red-600 text-white'
-                      : 'border-zinc-300 bg-white text-zinc-700 hover:border-red-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300'
-                  }`}
-                >
-                  {c}
-                </button>
-              ))}
+          <div className="vd-faixa mt-12 overflow-hidden [--passo:calc(100%+24px)] sm:[--passo:calc((100%+24px)/2)] lg:[--passo:calc((100%+24px)/3)]" onMouseEnter={() => setParado(true)} onMouseLeave={() => setParado(false)} onFocus={() => setParado(true)} onBlur={() => setParado(false)}>
+            <div
+              className="vd-fita flex w-full"
+              style={{ transform: `translateX(calc(${-Math.min(passo, metade.length)} * var(--passo)))`, transition: comTransicao ? 'transform 500ms ease' : 'none' }}
+              onTransitionEnd={(e) => {
+                // chegado à cópia, volta ao princípio sem se ver
+                if (e.target === e.currentTarget && passo >= metade.length) {
+                  setComTransicao(false)
+                  setPasso(0)
+                }
+              }}
+            >
+              {[...metade, ...metade].map((s, i) => cartao(s, s.dominio + i, i >= web.length, 'mr-6 w-full shrink-0 sm:w-[calc((100%-24px)/2)] lg:w-[calc((100%-48px)/3)]'))}
             </div>
-          )}
-
-          <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {visiveis.map((s) => {
-              const comCapturas = COM_CAPTURAS.includes(s.dominio)
-              const endereco = s.url || `https://${s.dominio}`
-              return (
-                <article key={s.dominio} className="flex flex-col overflow-hidden rounded bg-white shadow-sm transition-shadow hover:shadow-md dark:bg-zinc-950">
-                  <div className="bg-zinc-100 px-4 pt-4 dark:bg-zinc-900">
-                    {comCapturas ? (
-                      <div className="flex items-end gap-3">
-                        <div className="relative min-w-0 flex-1 overflow-hidden rounded-t border border-b-0 border-zinc-200 bg-white dark:border-zinc-800" style={{ aspectRatio: '1280 / 800' }}>
-                          <Image src={`/assets/portfolio/${s.dominio}-computador.jpg`} alt={`Página inicial de ${s.nome} em computador`} fill sizes="(min-width: 1024px) 360px, 60vw" className="object-contain" />
-                        </div>
-                        <div className="relative w-[26%] overflow-hidden rounded-t border-x-4 border-t-4 border-zinc-800 bg-white" style={{ aspectRatio: '390 / 844' }}>
-                          <Image src={`/assets/portfolio/${s.dominio}-telemovel.jpg`} alt={`Página inicial de ${s.nome} em telemóvel`} fill sizes="96px" className="object-contain" />
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex h-44 items-center justify-center text-zinc-400 dark:text-zinc-600">
-                        <Globe size={40} />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex flex-1 flex-col gap-2 p-5">
-                    {s.categoria && <span className="text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-500">{s.categoria}</span>}
-                    <h3 className="text-lg font-extrabold">{s.nome}</h3>
-                    {s.descricao && <p className="text-sm leading-[1.5] text-zinc-600 dark:text-zinc-400">{s.descricao}</p>}
-                    <p className="text-xs leading-[1.5] text-zinc-500 dark:text-zinc-500">{s.dominio}</p>
-                    <a href={endereco} target="_blank" rel="noopener noreferrer" className="mt-auto inline-flex h-8 w-fit items-center gap-2 rounded bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700">
-                      Ver projecto <ArrowRight size={13} />
-                    </a>
-                  </div>
-                </article>
-              )
-            })}
           </div>
 
-          <div className="relative mt-16 overflow-hidden rounded border border-zinc-200 bg-white p-8 text-center shadow-sm md:p-12 dark:border-zinc-800 dark:bg-zinc-950">
+          <div className="mt-6 flex justify-center gap-2">
+            {[
+              { nome: 'Anterior', Icone: ArrowLeft, ir: anterior },
+              { nome: 'Seguinte', Icone: ArrowRight, ir: seguinte },
+            ].map(({ nome, Icone, ir }) => (
+              <button key={nome} type="button" aria-label={nome} onClick={ir} className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 bg-white text-zinc-700 hover:border-red-600 hover:text-red-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
+                <Icone size={14} />
+              </button>
+            ))}
+          </div>
+        </div>
+      </NotchSection>
+
+      <NotchSection shape="mid-alt" bg="bg-zinc-200 dark:bg-[#212121]" className="px-6 py-16 sm:py-24">
+          {design.length > 0 && (
+            <div className="mx-auto mb-16 max-w-7xl">
+              <div className="text-center">
+                <Eixo>Design gráfico</Eixo>
+                <h2 className={`mt-4 leading-tight ${TITULO_SECCAO}`}>
+                  Trabalhos de <span className="text-red-600 dark:text-red-500">design</span>
+                </h2>
+              </div>
+              <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">{design.map((s) => cartao(s, s.dominio, false, ''))}</div>
+            </div>
+          )}
+          <div className="relative mx-auto max-w-7xl overflow-hidden rounded border border-zinc-200 bg-white p-8 text-center shadow-sm md:p-12 dark:border-zinc-800 dark:bg-zinc-950">
             <span className="absolute inset-x-0 top-0 h-[3px] bg-red-600" />
             <h2 className={`leading-tight ${TITULO_SECCAO}`}>
               Quer resultados <span className="text-red-600 dark:text-red-500">como estes?</span>
@@ -239,56 +293,9 @@ export default function PortfolioPage() {
               Falar connosco <ArrowRight size={14} />
             </Link>
           </div>
-        </div>
       </NotchSection>
 
-      <NotchSection shape="mid-alt" bg="bg-white dark:bg-[#141414]" className="px-6 py-16 sm:py-24">
-        <div className="mx-auto max-w-3xl">
-          <div className="text-center">
-            <Eixo>Perguntas frequentes</Eixo>
-            <h2 className={`mt-4 leading-tight ${TITULO_SECCAO}`}>
-              Sobre os nossos <span className="text-red-600 dark:text-red-500">sistemas</span>
-            </h2>
-          </div>
-          <div className="mt-10 space-y-3">
-            {FAQ.map((item, i) => {
-              const aberta = faqAberta === i
-              return (
-                <div key={item.q}>
-                  <button
-                    type="button"
-                    aria-expanded={aberta}
-                    onClick={() => setFaqAberta(aberta ? null : i)}
-                    className="flex w-full items-stretch overflow-hidden rounded bg-white text-left shadow-sm dark:bg-black/40"
-                  >
-                    <span className="flex w-20 shrink-0 items-center justify-center bg-red-600">
-                      <CircleHelp className="h-6 w-6 text-white" />
-                    </span>
-                    <span className="flex flex-1 items-center justify-between gap-3 px-4 py-4">
-                      <span className="text-base font-bold text-black dark:text-white">{item.q}</span>
-                      <span className="shrink-0 text-red-600 dark:text-red-500">{aberta ? <Minus size={18} /> : <Plus size={18} />}</span>
-                    </span>
-                  </button>
-                  <div className={`grid transition-all duration-300 ease-in-out ${aberta ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
-                    <div className="overflow-hidden">
-                      <p className="rounded-b bg-white px-5 pb-4 pt-1 text-sm leading-[1.5] text-zinc-600 dark:bg-black/40 dark:text-zinc-400">{item.a}</p>
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-          <div className="mt-12 rounded bg-red-600 p-8 text-center text-white shadow-xl shadow-red-600/20">
-            <h3 className="text-lg font-extrabold">Ainda tem dúvidas?</h3>
-            <p className="mb-6 mt-2 text-base leading-[1.5] opacity-90">A nossa equipa está pronta para ajudar</p>
-            <Link href="/contacto" className="inline-flex h-8 items-center rounded bg-white px-4 text-sm font-bold text-red-600 hover:bg-slate-50">
-              Falar connosco
-            </Link>
-          </div>
-        </div>
-      </NotchSection>
-
-      <NotchSection shape="end" bg="bg-zinc-50 dark:bg-[#09090b]" className="px-6 pb-20 pt-16 sm:pt-24">
+      <NotchSection shape="mid" bg="bg-white dark:bg-[#141414]" className="px-6 pb-20 pt-16 sm:pt-24">
         <div className="mx-auto grid max-w-7xl items-start gap-12 lg:grid-cols-2">
           <div>
             <h2 className={`mt-4 leading-tight ${TITULO_SECCAO}`}>
