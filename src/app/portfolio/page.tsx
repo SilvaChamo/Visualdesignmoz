@@ -61,6 +61,18 @@ export default function PortfolioPage() {
   const [faqAberta, setFaqAberta] = useState<number | null>(null)
   // imagem da dashboard escolhida em cada cartão (sem escolha: a imagem do site)
   const [escolhida, setEscolhida] = useState<Record<string, string>>({})
+  // carrossel: avança um cartão de cada vez; pára com o rato ou o teclado em cima
+  const [passo, setPasso] = useState(0)
+  const [comTransicao, setComTransicao] = useState(true)
+  const [parado, setParado] = useState(false)
+  useEffect(() => {
+    if (parado || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const relogio = setInterval(() => {
+      setComTransicao(true)
+      setPasso((p) => p + 1)
+    }, 3500)
+    return () => clearInterval(relogio)
+  }, [parado])
 
   useEffect(() => {
     let ativo = true
@@ -87,8 +99,6 @@ export default function PortfolioPage() {
         @keyframes vd-flutuar { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-15px); } }
         @keyframes vd-varrer { 0% { top: 0%; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
         @keyframes vd-pulsar { 0%, 100% { opacity: 0.4; transform: scale(1); } 50% { opacity: 0.9; transform: scale(1.15); } }
-        @keyframes vd-correr { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-        .vd-faixa:hover .vd-fita, .vd-faixa:focus-within .vd-fita { animation-play-state: paused; }
         @media (prefers-reduced-motion: reduce) { .vd-faixa { overflow-x: auto; } }
         @keyframes vd-entrar { 0% { opacity: 0; transform: translateY(40px); } 100% { opacity: 1; transform: translateY(0px); } }
         @media (prefers-reduced-motion: reduce) { .vd-anim { animation: none !important; } }
@@ -206,8 +216,18 @@ export default function PortfolioPage() {
             </div>
           )}
 
-          <div className="vd-faixa mt-12 overflow-hidden">
-            <div className="vd-fita flex w-max" style={{ animation: `vd-correr ${metade.length * 8}s linear infinite` }}>
+          <div className="vd-faixa mt-12 overflow-hidden [--passo:304px] sm:[--passo:384px] lg:[--passo:424px]" onMouseEnter={() => setParado(true)} onMouseLeave={() => setParado(false)} onFocus={() => setParado(true)} onBlur={() => setParado(false)}>
+            <div
+              className="vd-fita flex w-max"
+              style={{ transform: `translateX(calc(${-Math.min(passo, metade.length)} * var(--passo)))`, transition: comTransicao ? 'transform 500ms ease' : 'none' }}
+              onTransitionEnd={(e) => {
+                // chegado à cópia, volta ao princípio sem se ver
+                if (e.target === e.currentTarget && passo >= metade.length) {
+                  setComTransicao(false)
+                  setPasso(0)
+                }
+              }}
+            >
               {[...metade, ...metade].map((s, i) => {
                 const paineis = (s.dashboards || []).filter(Boolean)
                 const principal = paineis.includes(escolhida[s.dominio]) ? escolhida[s.dominio] : captura(s, 'computador')

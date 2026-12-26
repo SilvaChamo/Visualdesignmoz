@@ -50,4 +50,6 @@ export const portfolio: Record<string, string> = {
  "Brindes e material promocional": "Gifts and promotional material",
  "Feiras e eventos": "Fairs and events",
  "Imagem da dashboard": "Dashboard image",
+ "Imagens da dashboard (até 5)": "Dashboard images (up to 5)",
+ "No máximo 5 imagens da dashboard: retire alguma primeiro": "At most 5 dashboard images: remove one first",
 };

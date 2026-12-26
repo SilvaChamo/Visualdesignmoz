@@ -39,7 +39,7 @@ export function PortfolioNovo({ dominio = '', nome = '', site }: { dominio?: str
   const [descricao, setDescricao] = useState(site?.descricao ?? '');
   const [url, setUrl] = useState(site?.url ?? '');
   const [imagem, setImagem] = useState<File | null>(null);
-  const [novas, setNovas] = useState<Record<string, File>>({});
+  const [novas, setNovas] = useState<File[]>([]);
   const [guardadas, setGuardadas] = useState(site?.dashboards || []);
   const [aGravar, setAGravar] = useState(false);
 
@@ -65,10 +65,13 @@ export function PortfolioNovo({ dominio = '', nome = '', site }: { dominio?: str
     if (!n.trim()) return vh.toast('Escreva o nome do trabalho');
     const chave = site?.dominio || d.trim().toLowerCase() || `t${Date.now().toString(36)}.trabalho.local`;
     if (eTrabalho(chave) && !imagem && !site?.imagem) return vh.toast('Sem site, escolha a imagem do trabalho');
+    const livres = DASHBOARDS.filter((_, i) => !guardadas[i]);
+    if (novas.length > livres.length) return vh.toast('No máximo 5 imagens da dashboard: retire alguma primeiro');
     setAGravar(true);
     let feito = await gravarPortfolio(vh, { dominio: chave, nome: n, categoria, descricao, url, mostrar: site?.mostrar ?? true }, site ? 'Portfólio actualizado' : 'Adicionado ao portfólio');
     if (feito && imagem) feito = await carregar(chave, 'imagem', imagem);
-    for (const [tipo, file] of Object.entries(novas)) if (feito) feito = await carregar(chave, tipo, file);
+    // cada imagem nova ocupa o primeiro espaço livre
+    for (const [k, file] of novas.entries()) if (feito) feito = await carregar(chave, livres[k], file);
     setAGravar(false);
     window.dispatchEvent(new Event(MUDOU));
     if (feito) closeM();
@@ -106,36 +109,25 @@ export function PortfolioNovo({ dominio = '', nome = '', site }: { dominio?: str
         <label>{t('Imagem principal (vazio: captura do site online)')}</label>
         <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setImagem(e.target.files?.[0] || null)} />
       </div>
-      {DASHBOARDS.map((tipo, i) => (
-        <div className="f" key={tipo}>
-          <label>
-            {t('Imagem da dashboard')} {i + 1}
-          </label>
-          {guardadas[i] && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={guardadas[i]} alt="" style={{ width: 96, height: 60, objectFit: 'cover', objectPosition: 'top' }} />
-              <button type="button" className="btn g sm" onClick={() => retirar(tipo, i)}>
-                <i className="fa-solid fa-trash-can" />
-                {t('Retirar')}
-              </button>
-            </div>
-          )}
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              setNovas((x) => {
-                const y = { ...x };
-                if (file) y[tipo] = file;
-                else delete y[tipo];
-                return y;
-              });
-            }}
-          />
-        </div>
-      ))}
+      <div className="f">
+        <label>{t('Imagens da dashboard (até 5)')}</label>
+        {guardadas.some(Boolean) && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>
+            {DASHBOARDS.map((tipo, i) =>
+              guardadas[i] ? (
+                <span key={tipo} style={{ position: 'relative', display: 'inline-block' }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={guardadas[i]} alt="" style={{ display: 'block', width: 96, height: 60, objectFit: 'cover', objectPosition: 'top' }} />
+                  <button type="button" className="btn g sm" aria-label={t('Retirar')} title={t('Retirar')} onClick={() => retirar(tipo, i)} style={{ position: 'absolute', top: 2, right: 2, padding: '0 6px' }}>
+                    <i className="fa-solid fa-xmark" />
+                  </button>
+                </span>
+              ) : null,
+            )}
+          </div>
+        )}
+        <input type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={(e) => setNovas(Array.from(e.target.files || []))} />
+      </div>
       <div className="mfoot">
         <button className="btn g" onClick={closeM}>
           {t('Cancelar')}
