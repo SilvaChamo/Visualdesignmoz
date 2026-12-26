@@ -228,7 +228,7 @@ export default function PortfolioPage() {
         </div>
       </NotchSection>
 
-      <NotchSection shape="mid-alt" bg="bg-white dark:bg-[#141414]" className="px-6 py-16 sm:py-24">
+      <NotchSection shape="mid" bg="bg-white dark:bg-[#141414]" className="px-6 py-16 sm:py-24">
         <div id="projectos" className="mx-auto max-w-7xl">
           <div className="text-center">
             <Eixo>Web design</Eixo>
@@ -269,21 +269,18 @@ export default function PortfolioPage() {
         </div>
       </NotchSection>
 
-      {design.length > 0 && (
-        <NotchSection shape="mid" bg="bg-zinc-200 dark:bg-[#212121]" className="px-6 py-16 sm:py-24">
-          <div className="mx-auto max-w-7xl">
-            <div className="text-center">
-              <Eixo>Design gráfico</Eixo>
-              <h2 className={`mt-4 leading-tight ${TITULO_SECCAO}`}>
-                Trabalhos de <span className="text-red-600 dark:text-red-500">design</span>
-              </h2>
+      <NotchSection shape="mid-alt" bg="bg-zinc-200 dark:bg-[#212121]" className="px-6 py-16 sm:py-24">
+          {design.length > 0 && (
+            <div className="mx-auto mb-16 max-w-7xl">
+              <div className="text-center">
+                <Eixo>Design gráfico</Eixo>
+                <h2 className={`mt-4 leading-tight ${TITULO_SECCAO}`}>
+                  Trabalhos de <span className="text-red-600 dark:text-red-500">design</span>
+                </h2>
+              </div>
+              <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">{design.map((s) => cartao(s, s.dominio, false, ''))}</div>
             </div>
-            <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">{design.map((s) => cartao(s, s.dominio, false, ''))}</div>
-          </div>
-        </NotchSection>
-      )}
-
-      <NotchSection shape={design.length ? 'mid-alt' : 'mid'} bg={design.length ? 'bg-white dark:bg-[#141414]' : 'bg-zinc-200 dark:bg-[#212121]'} className="px-6 py-16 sm:py-24">
+          )}
           <div className="relative mx-auto max-w-7xl overflow-hidden rounded border border-zinc-200 bg-white p-8 text-center shadow-sm md:p-12 dark:border-zinc-800 dark:bg-zinc-950">
             <span className="absolute inset-x-0 top-0 h-[3px] bg-red-600" />
             <h2 className={`leading-tight ${TITULO_SECCAO}`}>
@@ -298,7 +295,7 @@ export default function PortfolioPage() {
           </div>
       </NotchSection>
 
-      <NotchSection shape={design.length ? 'mid' : 'end'} bg={design.length ? 'bg-zinc-200 dark:bg-[#212121]' : 'bg-white dark:bg-[#141414]'} className="px-6 pb-20 pt-16 sm:pt-24">
+      <NotchSection shape="mid" bg="bg-white dark:bg-[#141414]" className="px-6 pb-20 pt-16 sm:pt-24">
         <div className="mx-auto grid max-w-7xl items-start gap-12 lg:grid-cols-2">
           <div>
             <h2 className={`mt-4 leading-tight ${TITULO_SECCAO}`}>
