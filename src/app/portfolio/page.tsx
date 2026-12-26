@@ -19,16 +19,16 @@ const SITES_INICIAIS: Site[] = [
 const COM_CAPTURAS = ['ammoplay.visualdesignmoz.com', 'esj.visualdesignmoz.com', 'gabinfo.visualdesignmoz.com', 'revistaterra.visualdesignmoz.com']
 
 const FAQ = [
-  { q: 'Quanto tempo demora a construir um site?', a: 'Depende do tamanho do projecto. Depois de analisarmos a sua necessidade, apresentamos um prazo por escrito.' },
-  { q: 'Usam modelos prontos ou desenho à medida?', a: 'Desenhamos cada site a partir da identidade da sua marca e dos objectivos do seu negócio.' },
-  { q: 'Em que plataformas constroem?', a: 'Construímos sistemas à medida, com painel de gestão, subdomínios e e-mail. Recomendamos a solução mais adequada depois da análise.' },
-  { q: 'O meu site vai ser optimizado para os motores de busca?', a: 'Sim. Os sites são construídos com boas práticas de SEO: código limpo, imagens optimizadas, carregamento rápido e títulos bem organizados.' },
-  { q: 'Escrevem o texto do site?', a: 'Podemos ajudar a organizar e escrever os textos, ou trabalhar com os textos que nos enviar.' },
-  { q: 'Oferecem alojamento e manutenção?', a: 'Sim. Tratamos do alojamento, do domínio, do e-mail e da manutenção do site.' },
-  { q: 'Quantas revisões estão incluídas?', a: 'Fazemos rondas de revisão em cada etapa, até o cliente ficar satisfeito. O número exacto fica na proposta.' },
-  { q: 'Podem redesenhar o meu site actual?', a: 'Sim. Analisamos o site actual e construímos uma versão nova, mantendo o que já funciona.' },
-  { q: 'O que acontece depois do lançamento?', a: 'Não desaparecemos depois da entrega: a equipa continua com o suporte e a manutenção.' },
-  { q: 'Como começo?', a: 'Fale connosco. Analisamos a necessidade e apresentamos uma proposta com prazo e investimento.' },
+  { q: 'Quanto tempo demora a construir um site?', a: 'Depende do tamanho do projecto. Depois de analisarmos a sua necessidade, apresentamos um prazo por escrito' },
+  { q: 'Usam modelos prontos ou desenho à medida?', a: 'Desenhamos cada site a partir da identidade da sua marca e dos objectivos do seu negócio' },
+  { q: 'Em que plataformas constroem?', a: 'Construímos sistemas à medida, com painel de gestão, subdomínios e e-mail. Recomendamos a solução mais adequada depois da análise' },
+  { q: 'O meu site vai ser optimizado para os motores de busca?', a: 'Sim. Os sites são construídos com boas práticas de SEO: código limpo, imagens optimizadas, carregamento rápido e títulos bem organizados' },
+  { q: 'Escrevem o texto do site?', a: 'Podemos ajudar a organizar e escrever os textos, ou trabalhar com os textos que nos enviar' },
+  { q: 'Oferecem alojamento e manutenção?', a: 'Sim. Tratamos do alojamento, do domínio, do e-mail e da manutenção do site' },
+  { q: 'Quantas revisões estão incluídas?', a: 'Fazemos rondas de revisão em cada etapa, até o cliente ficar satisfeito. O número exacto fica na proposta' },
+  { q: 'Podem redesenhar o meu site actual?', a: 'Sim. Analisamos o site actual e construímos uma versão nova, mantendo o que já funciona' },
+  { q: 'O que acontece depois do lançamento?', a: 'Não desaparecemos depois da entrega: a equipa continua com o suporte e a manutenção' },
+  { q: 'Como começo?', a: 'Fale connosco. Analisamos a necessidade e apresentamos uma proposta com prazo e investimento' },
 ]
 
 const PASSOS = ['Análise da sua necessidade', 'Proposta com prazo e investimento', 'Painel para gerir o site', 'Subdomínios no mesmo projecto', 'Suporte depois da entrega']
@@ -95,7 +95,7 @@ export default function PortfolioPage() {
               Sites que trabalham como <span className="text-red-600 dark:text-red-500">sistemas completos</span>
             </h1>
             <p className="mt-5 max-w-xl text-base leading-[1.5] text-zinc-600 dark:text-zinc-400">
-              Cada site que criamos tem painel de gestão, subdomínios, e-mail e dados organizados. Veja os projectos que já estão no ar e as vantagens de trabalhar com um sistema.
+              Cada site que criamos tem painel de gestão, subdomínios, e-mail e dados organizados. Veja os projectos que já estão no ar e as vantagens de trabalhar com um sistema
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <a href="#projectos" className="inline-flex h-8 items-center gap-2 rounded bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700">
@@ -168,7 +168,7 @@ export default function PortfolioPage() {
               Sites que <span className="text-red-600 dark:text-red-500">criámos</span>
             </h2>
             <p className="mx-auto mt-4 max-w-2xl text-base leading-[1.5] text-zinc-600 dark:text-zinc-400">
-              Sites em produção, incluindo os subdomínios, todos construídos e geridos pela VisualDesign como sistemas.
+              Sites em produção, incluindo os subdomínios, todos construídos e geridos pela VisualDesign como sistemas
             </p>
           </div>
 
@@ -233,7 +233,7 @@ export default function PortfolioPage() {
               Quer resultados <span className="text-red-600 dark:text-red-500">como estes?</span>
             </h2>
             <p className="mx-auto mt-4 max-w-2xl text-base leading-[1.5] text-zinc-600 dark:text-zinc-400">
-              Conte-nos o que precisa. Construímos o seu site como sistema, com painel de gestão e subdomínios no mesmo projecto.
+              Conte-nos o que precisa. Construímos o seu site como sistema, com painel de gestão e subdomínios no mesmo projecto
             </p>
             <Link href="/contacto" className="mt-8 inline-flex h-8 items-center gap-2 rounded bg-red-600 px-4 text-sm font-bold text-white hover:bg-red-700">
               Falar connosco <ArrowRight size={14} />
@@ -280,7 +280,7 @@ export default function PortfolioPage() {
           </div>
           <div className="mt-12 rounded bg-red-600 p-8 text-center text-white shadow-xl shadow-red-600/20">
             <h3 className="text-lg font-extrabold">Ainda tem dúvidas?</h3>
-            <p className="mb-6 mt-2 text-base leading-[1.5] opacity-90">A nossa equipa está pronta para ajudar.</p>
+            <p className="mb-6 mt-2 text-base leading-[1.5] opacity-90">A nossa equipa está pronta para ajudar</p>
             <Link href="/contacto" className="inline-flex h-8 items-center rounded bg-white px-4 text-sm font-bold text-red-600 hover:bg-slate-50">
               Falar connosco
             </Link>
@@ -295,7 +295,7 @@ export default function PortfolioPage() {
               Queremos ver o seu <span className="text-red-600 dark:text-red-500">sistema no ar</span>
             </h2>
             <p className="mt-5 max-w-xl text-base leading-[1.5] text-zinc-600 dark:text-zinc-400">
-              Conte-nos o que precisa. Apresentamos uma proposta com prazo e investimento.
+              Conte-nos o que precisa. Apresentamos uma proposta com prazo e investimento
             </p>
             <ul className="mt-8 space-y-3">
               {PASSOS.map((p) => (
@@ -310,7 +310,7 @@ export default function PortfolioPage() {
           </div>
           <div className="rounded border border-zinc-200 bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-zinc-900 md:p-8">
             <h3 className="text-lg font-extrabold">Peça a sua proposta</h3>
-            <p className="mb-6 mt-2 text-sm leading-[1.5] text-zinc-500 dark:text-zinc-400">Conte-nos o que precisa e conversamos sobre o seu projecto.</p>
+            <p className="mb-6 mt-2 text-sm leading-[1.5] text-zinc-500 dark:text-zinc-400">Conte-nos o que precisa e conversamos sobre o seu projecto</p>
             <ContactFormComponent hideServiceSelect />
           </div>
         </div>
