@@ -2,20 +2,20 @@
 # vd-backup-externo — cópias de segurança para FORA do servidor (Silva, 26/10/2026).
 #
 # Envia as cópias do Hestia (/backup/<conta>.<data>.tar) para o Cloudflare R2, cifradas aqui antes de saírem (rclone crypt): quem guarda não consegue ler nada.
-# Guarda 14 dias lá e apaga o que for mais velho. Sem o remoto configurado não faz nada (é seguro deixar o cron ligado).
+# Guarda 30 dias lá e apaga o que for mais velho. Sem o remoto configurado não faz nada (é seguro deixar o cron ligado).
 #
 # O remoto é o `vd-backup-cifrado:` do rclone (um remoto "crypt" sobre o balde do R2). Configuração e chaves ficam em /root/.config/rclone/rclone.conf
 # (só do root). A palavra-passe de cifra tem de existir também FORA do servidor: sem ela as cópias não se abrem.
 #
 # Uso (como root):
-#   vd-backup-externo enviar            envia as cópias novas e apaga as mais velhas que 14 dias (é o que o cron faz)
+#   vd-backup-externo enviar            envia as cópias novas e apaga as mais velhas que 30 dias (é o que o cron faz)
 #   vd-backup-externo estado            último envio, tamanho lá e as cópias mais recentes
 #   vd-backup-externo testar-restauro   traz a cópia mais pequena de volta e confirma que se abre (prova de que dá para restaurar)
 set -u
 
 REMOTO=${VD_REMOTO:-vd-backup-cifrado:}
 ORIGEM=${VD_ORIGEM:-/backup}
-DIAS=${VD_DIAS:-14}
+DIAS=${VD_DIAS:-30}
 LIMITE_BANDA=${VD_BANDA:-20M}
 LOG=${VD_LOG:-/var/log/vd-backup-externo.log}
 AVISAR=${VD_AVISAR:-silva.chamo@gmail.com}
