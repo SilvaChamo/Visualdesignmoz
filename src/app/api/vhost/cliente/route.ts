@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { baseDoProprio } from '@/lib/vhost-limites-proprios';
 import { hestiaCall } from '@/lib/hestia-client';
+import { executeServerCommand } from '@/lib/server-ssh-exec';
 import { esquecerLeitura } from '@/lib/vhost-servidor';
 import { esquecerRegisto } from '@/lib/vhost-dados';
 import { CONTA_OK, acessoConta as contexto, perfilDaConta } from '@/lib/vhost-conta-cliente';
@@ -109,6 +110,8 @@ export async function POST(req: NextRequest) {
     }
 
     await hestiaCall('v-delete-user', [c.conta]);
+    // as cópias próprias ficam guardadas à parte («@» não entra em nomes de conta, ninguém as herda)
+    if (/^[a-z0-9][a-z0-9_.-]{0,31}$/.test(c.conta)) await executeServerCommand(`d=/var/backups/vhost-contas; [ -d "$d/${c.conta}" ] && mv "$d/${c.conta}" "$d/@${c.conta}-$(date +%s)"`).catch(() => '');
 
     await c.sb.from('panel_users').update({ username: novoNome }).eq('username', c.conta);
     await c.sb.from('panel_sites').update({ owner: novoNome }).eq('owner', c.conta);

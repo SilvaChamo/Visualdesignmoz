@@ -44,6 +44,8 @@ export const avancado: Record<string, string> = {
  "Cópia de segurança completa": "Full backup",
  "Há uma cópia ou um restauro na fila: o servidor trata dele dentro de momentos.": "There is a backup or restore in the queue: the server will handle it in a moment.",
  "Cópias guardadas": "Saved copies",
+ "Espaço usado": "Space used",
+ "Sem limite": "Unlimited",
  "A cada 5 minutos": "Every 5 minutes",
  "A cada 15 minutos": "Every 15 minutes",
  "A cada hora": "Every hour",

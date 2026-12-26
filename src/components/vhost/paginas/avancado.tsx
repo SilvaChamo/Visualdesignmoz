@@ -295,9 +295,9 @@ export const handlersPagina: ScreenFn = (vh) => {
 };
 
 // ---------- Cópias de segurança ----------
-type Copia = { f: string; tamanhoMb: number; data: string; web: string; dns: string; mail: string; db: string; cron: string; udir: string; duracao: number };
+type Copia = { f: string; origem: 'conta' | 'servidor'; tamanhoMb: number; data: string; web: string; dns: string; mail: string; db: string; cron: string; udir: string; duracao: number };
 type Agenda = { id: number; freq: 'diaria' | 'semanal' | 'mensal'; hora: number; min: number; dia: number; pausada: boolean };
-type InfoBackups = { agendas: Agenda[]; limite: number; naFila: boolean; podeCarregar?: boolean; exclusoes: Record<string, string>; copias: Copia[]; sites: string[]; emails: string[]; dns: string[]; bds: string[] };
+type InfoBackups = { agendas: Agenda[]; naFila: boolean; erroCopia: string; espaco: { usado: number; copias: number; quota: number }; podeCarregar?: boolean; exclusoes: Record<string, string>; copias: Copia[]; sites: string[]; emails: string[]; dns: string[]; bds: string[] };
 const mbTxt = (n: number) => (n >= 1024 ? (n / 1024).toFixed(2).replace('.', ',') + ' GB' : n + ' MB');
 
 // Textos novos da página de Cópias de segurança, já em inglês
@@ -530,7 +530,7 @@ function RestaurarEscolhas({ c, onFeito }: { c: Copia; onFeito: () => void }) {
           className="btn r"
           disabled={!algum}
           onClick={async () => {
-            const corpo: Record<string, unknown> = { acao: 'backup-restaurar', f: c.f };
+            const corpo: Record<string, unknown> = { acao: 'backup-restaurar', f: c.f, origem: c.origem };
             for (const [k, , v] of partes) corpo[k] = valorDe(k, v);
             if (await noServidor(vh, corpo, 'Restauro marcado: começa dentro de momentos')) onFeito();
           }}
@@ -892,7 +892,7 @@ function PainelRestaurar({ c, modo, setModo, fechar, onFeito, onCarregar }: { c:
     onFeito();
   };
   const tudo = async () => {
-    const corpo: Record<string, unknown> = { acao: 'backup-restaurar', f: c.f };
+    const corpo: Record<string, unknown> = { acao: 'backup-restaurar', f: c.f, origem: c.origem };
     for (const [k, v] of [['web', c.web], ['dns', c.dns], ['mail', c.mail], ['db', c.db], ['cron', c.cron], ['udir', c.udir]]) corpo[k] = v ? '*' : 'no';
     if (await noServidor(vh, corpo, 'Restauro marcado: começa dentro de momentos')) feito();
   };
@@ -991,7 +991,7 @@ function Backups({ aba }: { aba: 'criar' | 'agendadas' }) {
       linhaExtra={(r) => (aberta?.f === r.f ? <PainelRestaurar c={r} modo={aberta.modo} setModo={(modo) => setAberta({ f: r.f, modo })} fechar={() => setAberta(null)} onFeito={ler} onCarregar={dados.podeCarregar ? carregar : undefined} /> : null)}
       empty="Ainda não há cópias de segurança"
       cols={[
-        { k: 'data', t: 'Data', sort: (r) => r.data, cell: (r) => <b>{dataPt(r.data)}</b> },
+        { k: 'data', t: 'Data', sort: (r) => r.data, cell: (r) => <><b>{dataPt(r.data)}</b>{r.origem === 'servidor' && <small> · {t('Servidor')}</small>}</> },
         { k: 'tam', t: 'Tamanho', sort: (r) => r.tamanhoMb, cell: (r) => mbTxt(r.tamanhoMb) },
         { k: 'cont', t: 'Conteúdo', cell: (r) => <span style={{ whiteSpace: 'normal' }}>{[r.web && 'sites', r.mail && 'e-mail', r.db && 'bases de dados', r.dns && 'DNS', r.cron && 'cron'].filter(Boolean).join(', ') || '—'}</span> },
         { k: 'dur', t: 'Duração', cell: (r) => (r.duracao ? r.duracao + ' min' : '—'), hidden: true },
@@ -1003,14 +1003,16 @@ function Backups({ aba }: { aba: 'criar' | 'agendadas' }) {
             {t('Restaurar')}
             <i className={'fa-solid ' + (aberta?.f === r.f ? 'fa-caret-up' : 'fa-caret-down')} style={{ marginLeft: 4 }} />
           </button>
-          <a className="btn sm btn-ed" href={url(me, 'descarregar', { f: r.f })}>
+          <a className="btn sm btn-ed" href={url(me, 'descarregar', { f: r.f, origem: r.origem })}>
             <i className="fa-solid fa-download" />
             {t('Descarregar')}
           </a>
-          <button className="btn sm btn-rm" onClick={() => openM(<Confirmar titulo="Apagar cópia?" texto={'Vai apagar a cópia de ' + dataPt(r.data) + ' (' + mbTxt(r.tamanhoMb) + ').'} ok="Apagar" onOk={async () => (await noServidor(vh, { acao: 'backup-apagar', f: r.f }, 'Cópia apagada')) && ler()} />)}>
+          {(r.origem === 'conta' || dados.podeCarregar) && (
+          <button className="btn sm btn-rm" onClick={() => openM(<Confirmar titulo="Apagar cópia?" texto={'Vai apagar a cópia de ' + dataPt(r.data) + ' (' + mbTxt(r.tamanhoMb) + ').'} ok="Apagar" onOk={async () => (await noServidor(vh, { acao: 'backup-apagar', f: r.f, origem: r.origem }, 'Cópia apagada')) && ler()} />)}>
             <i className="fa-solid fa-trash-can" />
             {t('Apagar')}
           </button>
+          )}
         </span>
       )}
     />
@@ -1053,10 +1055,15 @@ function Backups({ aba }: { aba: 'criar' | 'agendadas' }) {
                 <i className="fa-solid fa-hourglass-half" /> {t('Há uma cópia ou um restauro na fila: o servidor trata dele dentro de momentos.')}
               </div>
             )}
+            {dados.erroCopia && !dados.naFila && (
+              <div className="note">
+                <i className="fa-solid fa-triangle-exclamation" /> {t(dados.erroCopia)}
+              </div>
+            )}
             <div className="bk-corpo">
               <div className="bk-topo">
                 <p className="bk-escolhas-t">
-                {t('Cópias guardadas')} <b>{dados.copias.length + ' / ' + (dados.limite || '—')}</b>
+                {t('Cópias guardadas')} <b>{dados.copias.filter((c) => c.origem === 'conta').length}</b> · {t('Espaço usado')} <b>{mbTxt(dados.espaco.usado + dados.espaco.copias) + ' / ' + (dados.espaco.quota ? mbTxt(dados.espaco.quota) : t('Sem limite'))}</b>
               </p>
                 <div className="bk-btns">
                   <button className="btn r" disabled={dados.naFila || porGuardar} title={porGuardar ? t('Espere que as escolhas fiquem guardadas.') : undefined} onClick={async () => (await noServidor(vh, { acao: 'backup-criar' }, 'Cópia marcada: começa dentro de momentos')) && ler()}>
