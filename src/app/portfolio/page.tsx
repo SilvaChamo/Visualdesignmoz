@@ -150,7 +150,7 @@ export default function PortfolioPage() {
         @media (prefers-reduced-motion: reduce) { .vd-anim { animation: none !important; } }
       `}</style>
 
-      <NotchSection shape="start" first bg="bg-zinc-50 dark:bg-[#09090b]" className="z-30 px-6 pb-24 pt-[140px] md:pb-32 md:pt-[170px]">
+      <NotchSection shape="start" first bg="bg-[#141414] [html.dark_&]:bg-[#09090b]" className="dark z-30 text-zinc-100 px-6 pb-24 pt-[140px] md:pb-32 md:pt-[170px]">
         <div className="relative mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-2">
           <div>
             <span className="inline-flex items-center rounded-full border border-red-600/30 bg-red-600/5 px-4 py-1.5 text-xs font-semibold text-red-600 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">
