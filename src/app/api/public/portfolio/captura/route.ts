@@ -13,7 +13,7 @@ function tirar(d: string, tipo: 'computador' | 'telemovel'): Promise<string> {
   let feito = aTirar.get(chave);
   if (!feito) {
     feito = (async () => {
-      const medida = tipo === 'telemovel' ? 'viewportWidth/390/width/390/crop/844' : 'width/1280/crop/800';
+      const medida = tipo === 'telemovel' ? 'viewportWidth/390/width/390/crop/844' : 'width/1280/crop/1000';
       // da primeira vez o serviço pode devolver ainda uma imagem de espera: tenta-se três vezes
       for (let i = 0; i < 3; i++) {
         if (i) await new Promise((ok) => setTimeout(ok, 5000));
@@ -21,7 +21,7 @@ function tirar(d: string, tipo: 'computador' | 'telemovel'): Promise<string> {
         const r = await fetch(`https://image.thum.io/get/maxAge/12/${medida}/noanimate/https://${d}`, { signal: AbortSignal.timeout(40_000) });
         const mime = r.headers.get('content-type') || '';
         const bytes = Buffer.from(await r.arrayBuffer());
-        if (r.ok && /^image\/(png|jpe?g)/.test(mime) && bytes.length >= 5000) return guardarImagem(d, tipo, bytes, mime.split(';')[0]);
+        if (r.ok && /^image\/(png|jpe?g)/.test(mime) && bytes.length >= 5000) return guardarImagem(d, tipo, bytes);
       }
       return '';
     })().finally(() => aTirar.delete(chave));

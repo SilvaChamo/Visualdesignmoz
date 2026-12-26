@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { HelpCircle, ChevronDown } from 'lucide-react'
+import { NotchSection } from '@/components/home/NotchSection'
 
 export default function FAQPage() {
   const faqs = [
@@ -24,16 +25,18 @@ export default function FAQPage() {
   ]
 
   return (
-    <div className="min-h-screen bg-slate-50 pt-[120px] pb-20">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6">
-        <div className="text-center mb-12">
-          <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+    <div className="min-h-screen bg-slate-50 pb-20">
+      <NotchSection shape="start" bg="bg-[#09090b]" first>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-[150px] pb-[80px] text-center">
+          <div className="w-16 h-16 bg-red-600/10 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
             <HelpCircle className="w-8 h-8" />
           </div>
-          <h1 className="text-4xl font-black text-slate-900 mb-4 tracking-tight">Perguntas Frequentes (FAQ)</h1>
-          <p className="text-lg text-slate-600">Encontre respostas rápidas para as dúvidas mais comuns sobre os nossos serviços.</p>
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-white mb-4 tracking-tight">Perguntas Frequentes (FAQ)</h1>
+          <p className="text-base text-zinc-300">Encontre respostas rápidas para as dúvidas mais comuns sobre os nossos serviços</p>
         </div>
+      </NotchSection>
 
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-12">
         <div className="space-y-4">
           {faqs.map((faq, index) => (
             <div key={index} className="bg-white rounded-xl p-6 shadow-sm border border-slate-200">

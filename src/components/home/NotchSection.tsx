@@ -56,7 +56,7 @@ export function NotchSection({
       className={`${bg} relative overflow-hidden ${first ? '' : '-mt-[16px] z-20'} ${className}`}
       style={
         {
-          '--cl': 'max(24px, calc(50% - 616px))',
+          '--cl': 'max(0px, calc(50% - 636px))',
           clipPath: CLIP_PATHS[shape],
         } as CSSProperties
       }

@@ -48,7 +48,7 @@ async function carregarImagem(req: NextRequest) {
   if ('erro' in v || !(file instanceof File) || !TIPOS.includes(tipo)) return NextResponse.json({ erro: 'Dados em falta.' }, { status: 400 });
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) return NextResponse.json({ erro: 'A imagem tem de ser JPG, PNG ou WebP, até 10 MB.' }, { status: 400 });
   try {
-    await guardarImagem(v.item.dominio, tipo, Buffer.from(await file.arrayBuffer()), file.type);
+    await guardarImagem(v.item.dominio, tipo, Buffer.from(await file.arrayBuffer()));
     return NextResponse.json({ ok: true });
   } catch (e) {
     return NextResponse.json({ erro: (e as Error).message }, { status: 500 });

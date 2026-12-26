@@ -14,7 +14,7 @@ export default function CateringSubPage() {
     <div className="min-h-screen bg-white dark:bg-black text-foreground">
       
       {/* Hero Section */}
-      <NotchSection shape="start" bg="bg-black" first>
+      <NotchSection shape="start" bg="bg-black" first className="z-30">
         <div className="relative overflow-hidden pt-[180px] pb-[100px]">
           <div 
             className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-15"
@@ -45,7 +45,7 @@ export default function CateringSubPage() {
       </NotchSection>
 
       {/* O que inclui */}
-      <NotchSection shape="end" bg="bg-zinc-50 dark:bg-zinc-950">
+      <NotchSection shape="mid" bg="bg-zinc-50 dark:bg-zinc-950">
         <div className="py-20">
           <div className="container mx-auto max-w-7xl px-6">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-10 items-start">
@@ -92,7 +92,7 @@ export default function CateringSubPage() {
       </NotchSection>
 
       {/* Como funciona */}
-      <NotchSection shape="mid" bg="bg-zinc-200 dark:bg-black">
+      <NotchSection shape="mid-alt" bg="bg-zinc-200 dark:bg-black">
         <div className="py-20">
           <div className="container mx-auto max-w-7xl px-6 text-center">
             <span className="text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 text-red-600 dark:text-red-500 mb-3">
@@ -125,7 +125,7 @@ export default function CateringSubPage() {
       </NotchSection>
 
       {/* CTA Banner */}
-      <NotchSection shape="end" bg="bg-zinc-50 dark:bg-zinc-950">
+      <NotchSection shape="mid" bg="bg-zinc-50 dark:bg-zinc-950">
         <div className="py-20">
           <div className="container mx-auto max-w-7xl px-6">
             <div className="bg-red-600 dark:bg-red-700 text-white py-16 rounded-lg text-center space-y-6 shadow-xl shadow-red-600/10 relative overflow-hidden">
