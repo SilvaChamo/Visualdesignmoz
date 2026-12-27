@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { createPublicKey } from 'node:crypto';
 import { Resolver } from 'node:dns/promises';
-import { closeSync, existsSync, fstatSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, statSync } from 'node:fs';
+import { closeSync, constants, existsSync, fstatSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, statSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 import nodemailer from 'nodemailer';
 import { isBrevoApiConfigured, listBrevoEvents, sendBrevoTransactionalEmail } from '@/lib/brevo-mail';
@@ -60,7 +60,7 @@ const dns: Dns = {
 };
 
 /** A conta do servidor a que pertence o e-mail de um domínio. */
-function ownerOf(domain: string): string {
+export function ownerOf(domain: string): string {
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) return '';
   try {
     return /^\/home\/([a-z0-9_.-]+)\/conf\/mail\//i.exec(readlinkSync(`${DOMAINS_DIR}/${domain}`))?.[1] || '';
@@ -138,7 +138,42 @@ function parts(row: QueueRow, campaign: Campaign) {
   if (!isEmail(address) || address.split('@')[1] !== row.domain) throw new PostponeError('Remetente da campanha inválido.');
   const name = String(meta.senderName || row.domain).replace(/[\r\n"<>]/g, ' ').trim() || row.domain;
   const url = unsubscribeUrl(SITE_ORIGIN, row.id);
-  return { address, name, html: withUnsubscribeFooter(prepareHtml(campaign.content_html), url), headers: unsubscribeHeaders(url) };
+  const pixel = `<img src="${SITE_ORIGIN}/api/mailmarketing-abriu?id=${row.id}" width="1" height="1" alt="">`;
+  return { address, name, html: withUnsubscribeFooter(prepareHtml(campaign.content_html) + pixel, url), headers: unsubscribeHeaders(url) };
+}
+
+/** Entrega ao correio do servidor, como o dono do domínio. */
+function deliver(owner: string, address: string, to: string, message: Buffer) {
+  return new Promise<void>((resolve, reject) => {
+    // sem shell e sem as variáveis do site (têm chaves)
+    const child = spawn('/usr/sbin/runuser', ['-u', owner, '--', '/usr/sbin/sendmail', '-i', '-f', address, '--', to], {
+      cwd: '/',
+      env: { PATH: '/usr/sbin:/usr/bin:/bin', NODE_ENV: 'production' },
+      stdio: ['pipe', 'ignore', 'pipe'],
+      timeout: 60_000,
+    });
+    let stderr = '';
+    child.stderr?.on('data', (d) => { stderr += d; });
+    child.on('error', (e) => reject(new PostponeError(e.message)));
+    child.stdin?.on('error', () => {}); // o código de saída diz o que falhou
+    child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`O servidor recusou o envio: ${stderr.trim().slice(0, 200) || code}`))));
+    child.stdin?.end(message);
+  });
+}
+
+/** Resposta escrita no painel a um contacto, da caixa que a recebeu, assinada pelo domínio. */
+export async function sendReply(address: string, to: string, subject: string, text: string, inReplyTo: string) {
+  const domain = address.split('@')[1];
+  const sender = await checkSenderDomain(domain);
+  if (sender.problem !== null) throw new Error(sender.problem);
+  const composer = nodemailer.createTransport({
+    streamTransport: true,
+    buffer: true,
+    newline: 'unix',
+    dkim: { domainName: domain, keySelector: sender.selector, privateKey: sender.privateKey, headerFieldNames: DKIM_HEADERS },
+  });
+  const { message } = await composer.sendMail({ from: address, to, subject, text, ...(inReplyTo ? { inReplyTo, references: inReplyTo } : {}), disableFileAccess: true, disableUrlAccess: true });
+  await deliver(sender.owner, address, to, message as Buffer);
 }
 
 async function sendViaServer(row: QueueRow, campaign: Campaign): Promise<null> {
@@ -161,21 +196,7 @@ async function sendViaServer(row: QueueRow, campaign: Campaign): Promise<null> {
     disableFileAccess: true,
     disableUrlAccess: true,
   });
-  await new Promise<void>((resolve, reject) => {
-    // sem shell e sem as variáveis do site (têm chaves)
-    const child = spawn('/usr/sbin/runuser', ['-u', sender.owner, '--', '/usr/sbin/sendmail', '-i', '-f', address, '--', row.email], {
-      cwd: '/',
-      env: { PATH: '/usr/sbin:/usr/bin:/bin', NODE_ENV: 'production' },
-      stdio: ['pipe', 'ignore', 'pipe'],
-      timeout: 60_000,
-    });
-    let stderr = '';
-    child.stderr?.on('data', (d) => { stderr += d; });
-    child.on('error', (e) => reject(new PostponeError(e.message)));
-    child.stdin?.on('error', () => {}); // o código de saída diz o que falhou
-    child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`O servidor recusou o envio: ${stderr.trim().slice(0, 200) || code}`))));
-    child.stdin?.end(message as Buffer);
-  });
+  await deliver(sender.owner, address, row.email, message as Buffer);
   return null;
 }
 
@@ -323,6 +344,20 @@ async function recordBounce(row: { id: string; email: string; campaign_id: strin
   if (row.campaign_id) touched.add(row.campaign_id);
 }
 
+/** O site corre como root e a caixa é da conta: nunca seguir atalhos que a conta lá ponha. */
+export function readMessage(path: string, since: number) {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    // o ficheiro aberto tem de ser mesmo o desse caminho (nenhuma pasta pelo meio é um atalho)
+    if (readlinkSync(`/proc/self/fd/${fd}`) !== path) return null;
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.nlink > 1 || info.mtimeMs < since || info.size > 500_000) return null;
+    return { info, data: readFileSync(fd) };
+  } finally {
+    closeSync(fd);
+  }
+}
+
 let lastMailboxRead = 0;
 const readReports = new Set<string>(); // relatórios já tratados desde que o site arrancou
 
@@ -347,9 +382,9 @@ async function readMailboxBounces(touched: Set<string>) {
         const key = `${sender}/${name.split(':')[0]}`;
         if (readReports.has(key)) continue;
         try {
-          const info = statSync(`${dir}/${name}`);
-          if (!info.isFile() || info.mtimeMs < since || info.size > 500_000) continue;
-          for (const report of parseDsn(readFileSync(`${dir}/${name}`, 'utf8'))) {
+          const message = readMessage(`${dir}/${name}`, since);
+          if (!message) continue;
+          for (const report of parseDsn(message.data.toString('utf8'))) {
             const { data: row } = check(await db.from('email_queue').select('id, campaign_id, email, domain, status').eq('id', report.rowId).eq('route', 'server').maybeSingle());
             if (row && row.status === 'sent' && row.domain === domain && row.email === report.email) await recordBounce(row, report.reason, touched);
           }

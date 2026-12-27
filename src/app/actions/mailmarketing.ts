@@ -554,6 +554,13 @@ export async function adminRemoverSubscritor(id: string, dominio: string) {
     }
 }
 
+async function contactReport(id: string, email: string) {
+    const { data } = await supabaseAdmin.from('newsletter_subscribers').select('email, metadata').eq('id', id).maybeSingle();
+    if (!data || data.email !== email) return {};
+    const { lido_em, existe } = (data.metadata || {}) as { lido_em?: string, existe?: string };
+    return { ...(lido_em ? { lido_em } : {}), ...(existe ? { existe } : {}) };
+}
+
 export async function adminAtualizarSubscritor(
     id: string,
     dados: { email: string, full_name?: string, domain: string, list?: string, lists?: string[] }
@@ -583,6 +590,8 @@ export async function adminAtualizarSubscritor(
                 email: normalizedEmail,
                 full_name: dados.full_name || '',
                 metadata: {
+                    // o que já se sabe do endereço (lido, se existe) fica, a não ser que o endereço mude
+                    ...(await contactReport(id, normalizedEmail)),
                     panel: PANEL_SCOPE_CLIENT,
                     domain: normalizedDomain,
                     lists: [...new Set(requestedLists.filter(Boolean))]
