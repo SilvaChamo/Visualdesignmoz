@@ -5,7 +5,7 @@ import { guardarNaMemoria, naMemoria } from '@/components/vhost/carga';
 import { useVH } from '@/components/vhost/context';
 import { DataTable } from '@/components/vhost/paginas/componentes';
 import { createPortal } from 'react-dom';
-import { Plus, Trash2, RefreshCw, Send, Newspaper, File as FileIcon, LayoutTemplate, History as HistoryIcon, Pencil, BarChart3, Check, AlertTriangle, Mail, Upload } from 'lucide-react';
+import { Plus, Trash2, RefreshCw, Send, Newspaper, File as FileIcon, LayoutTemplate, History as HistoryIcon, Pencil, BarChart3, Check, AlertTriangle, Mail, Upload, MailCheck, MessageSquare } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { useAdminSectionChrome } from '@/components/vhost/comuns/AdminSectionChrome';
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import { toast, Toaster } from "sonner";
 import directAdminAPI from '@/lib/directadmin-hosting-api';
 import { adminListarSubscritores as listarSubscritores, adminAdicionarSubscritor as adicionarSubscritor, adminAtualizarSubscritor as atualizarSubscritor, adminRemoverSubscritor as removerSubscritor, adminListarListas as listarListas, adminCriarLista as criarLista, adminRemoverLista as removerLista, adminListarCampanhas as listarCampanhas, adminRemoverCampanha as removerCampanha, adminAtribuirLista as atribuirLista } from '@/app/actions/mailmarketing';
 import { Spinner } from '@/components/ui/spinner';
+import type { Linha, Resposta } from '@/lib/mailmarketing-relatorio';
 
 const CORES_PALETA = [
   '#000000', '#434343', '#666666', '#999999', '#b7b7b7', '#cccccc', '#d9d9d9', '#ffffff',
@@ -654,6 +655,46 @@ function MailMarketingComposer({ selectedSite, setSelectedSite, sites, onGoToHis
   );
 }
 
+async function pedirContacto(body: object) {
+  const res = await fetch('/api/mailmarketing-contactos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Erro ${res.status}`);
+  return data;
+}
+
+/** A resposta de um contacto, na janela do painel, com o campo para responder */
+function VerResposta({ domain, email, resposta }: { domain: string, email: string, resposta: Resposta }) {
+  const { t, closeM } = useVH();
+  const [texto, setTexto] = useState('');
+  const [aEnviar, setAEnviar] = useState(false);
+  return (
+    <form className="mm-escolha" onSubmit={async (e) => {
+      e.preventDefault();
+      setAEnviar(true);
+      try {
+        await pedirContacto({ action: 'responder', domain, email, text: texto });
+        toast.success('Resposta enviada.');
+        closeM();
+      } catch (error: any) {
+        toast.error(error.message);
+        setAEnviar(false);
+      }
+    }}>
+      <h3><i className="fa-solid fa-comment" /> {email}</h3>
+      <p><b>{resposta.assunto}</b></p>
+      <p className="whitespace-pre-wrap">{resposta.texto}</p>
+      <div className="f">
+        <label>{t('Resposta')}</label>
+        <textarea rows={4} required value={texto} onChange={(e) => setTexto(e.target.value)} />
+      </div>
+      <div className="mfoot">
+        <button type="button" className="btn g" onClick={closeM}>{t('Cancelar')}</button>
+        <button type="submit" className="btn r" disabled={aEnviar}>{t('Responder')}</button>
+      </div>
+    </form>
+  );
+}
+
 /** Escolha da lista, na janela do painel: para os contactos assinalados ou para o ficheiro que se vai importar */
 function EscolherLista({ titulo, botao, listas, inicial, onEscolher }: { titulo: string, botao: string, listas: string[], inicial: string, onEscolher: (lista: string) => void }) {
   const { t, closeM } = useVH();
@@ -767,7 +808,32 @@ function MailMarketingContacts({ currentUserEmail, selectedSite, setSelectedSite
     }
   };
 
+  // entrega, leitura, resposta e existência de cada contacto
+  const [linhas, setLinhas] = useState<Record<string, Linha>>({});
+  const lerRelatorio = async () => {
+    const res = await fetch(`/api/mailmarketing-contactos?domain=${encodeURIComponent(selectedSite)}`, { cache: 'no-store' });
+    if (res.ok) setLinhas((await res.json()).linhas || {});
+  };
+  const linha = (s: any): Partial<Linha> => linhas[String(s.email).toLowerCase()] || {};
+
+  const verificar = async (ids: string[]) => {
+    // um de cada vez e poucos: as sondagens saem do mesmo endereço que envia
+    const escolhidos = subscribers.filter(s => ids.includes(s.id)).slice(0, 50);
+    if (ids.length > 50) toast.info('Verificam-se 50 de cada vez.');
+    try {
+      for (const s of escolhidos) {
+        const email = String(s.email).toLowerCase();
+        const { existe } = await pedirContacto({ action: 'verificar', domain: selectedSite, email });
+        setLinhas(prev => ({ ...prev, [email]: { ...prev[email], existe } }));
+      }
+      toast.success('Verificação concluída.');
+    } catch (error: any) {
+      toast.error(error.message);
+    }
+  };
+
   const fetchSubs = async () => {
+    lerRelatorio().catch(console.error);
     try {
       gravarSubs((await listarSubscritores(selectedSite)) || []);
     } catch (error) {
@@ -852,15 +918,21 @@ function MailMarketingContacts({ currentUserEmail, selectedSite, setSelectedSite
             { t: 'Importar CSV', fa: 'fa-upload', sempre: true, inativo: loading, run: pedirListaParaImportar },
             { t: 'Actualizar', fa: 'fa-rotate', sempre: true, run: () => { fetchSubs(); } },
             { t: 'Atribuir à lista', fa: 'fa-list-check', run: pedirListaParaAtribuir },
+            { t: 'Verificar', fa: 'fa-envelope-circle-check', run: verificar },
             { t: 'Remover', fa: 'fa-trash', run: handleBulkDelete },
           ]}
           cols={[
             { k: 'email', t: 'Email', sort: (s) => s.email, cell: (s) => <span className="font-medium">{s.email}</span> },
             { k: 'dominio', t: 'Domínio', cell: (s) => etiqueta(s.metadata?.domain || '-') },
             { k: 'lista', t: 'Lista', cell: (s) => <div className="flex gap-1">{getContactLists(s).map(etiqueta)}</div> },
+            { k: 'existe', t: 'Existe', cell: (s) => { const e = linha(s).existe; return e ? <span className={e === 'nao' ? 'text-red-600' : ''}>{vh.t(e === 'sim' ? 'Sim' : e === 'nao' ? 'Não' : 'Por confirmar')}</span> : '—'; } },
+            { k: 'entregue', t: 'Entregue', cell: (s) => { const e = linha(s).entregue; return e ? vh.t(e === 'sim' ? 'Sim' : e === 'nao' ? 'Não' : 'Na fila') : '—'; } },
+            { k: 'lido', t: 'Lido', cell: (s) => { const l = linha(s).lido; return l == null ? '—' : vh.t(l ? 'Sim' : 'Não'); } },
+            { k: 'respondeu', t: 'Respondeu', cell: (s) => { const r = linha(s).resposta; return r ? <button title={vh.t('Ver a resposta')} aria-label={vh.t('Ver a resposta')} onClick={() => vh.openM(<VerResposta domain={selectedSite} email={s.email} resposta={r} />)} className="p-1.5 text-blue-600 rounded-md"><MessageSquare size={14} /></button> : '—'; } },
           ]}
           actions={(s) => (
             <div className="flex justify-center gap-2">
+              <button title={vh.t('Verificar')} aria-label={vh.t('Verificar')} onClick={() => verificar([s.id])} className="p-1.5 text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white rounded-md transition-colors"><MailCheck size={14} /></button>
               <button title={vh.t('Editar')} aria-label={vh.t('Editar')} onClick={() => { setEditingSub(s); setShowAddForm(true); }} className="p-1.5 text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white rounded-md transition-colors"><Pencil size={14} /></button>
               <button title={vh.t('Remover')} aria-label={vh.t('Remover')} onClick={() => handleDelete(s.id)} className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/30 text-gray-500 dark:text-zinc-400 hover:text-red-600 rounded-md transition-colors"><Trash2 size={14} /></button>
             </div>
